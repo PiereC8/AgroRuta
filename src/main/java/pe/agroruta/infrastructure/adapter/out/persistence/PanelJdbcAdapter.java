@@ -6,9 +6,7 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.CobrosPendientes;
 import pe.agroruta.domain.model.Dinero;
@@ -17,7 +15,6 @@ import pe.agroruta.domain.model.EstadoEnvio;
 import pe.agroruta.domain.port.out.PanelRepositoryPort;
 
 // RFF-18: consultas SQL que suman ganancia, merma, envíos en curso y cobros.
-@Component
 public class PanelJdbcAdapter implements PanelRepositoryPort {
 
     /** MySQL no admite fechas anteriores a 1970 en columnas TIMESTAMP; un inicio muy antiguo se acota. */
@@ -25,7 +22,7 @@ public class PanelJdbcAdapter implements PanelRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public PanelJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public PanelJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

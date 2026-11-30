@@ -12,8 +12,6 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.port.out.CifradoPort;
 
@@ -22,7 +20,6 @@ import pe.agroruta.domain.port.out.CifradoPort;
  * Cómo: la clave se deriva del secreto de JWT (variable de entorno, no está en la base), así que con solo la base no
  * se pueden leer los enlaces. Si el secreto cambia, los enlaces guardados ya no se descifran y se generan de nuevo.
  */
-@Component
 public class CifradoAesAdapter implements CifradoPort {
 
     private static final int BYTES_VECTOR = 12;
@@ -31,7 +28,7 @@ public class CifradoAesAdapter implements CifradoPort {
     private final SecretKeySpec clave;
     private final SecureRandom azar = new SecureRandom();
 
-    public CifradoAesAdapter(@Value("${agroruta.jwt.secreto}") String secreto) {
+    public CifradoAesAdapter(String secreto) {
         try {
             byte[] bytes = MessageDigest.getInstance("SHA-256")
                     .digest(("agroruta-enlaces|" + secreto).getBytes(StandardCharsets.UTF_8));

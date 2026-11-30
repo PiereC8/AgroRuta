@@ -5,18 +5,15 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.EstadoNotificacion;
 import pe.agroruta.domain.model.Notificacion;
 import pe.agroruta.domain.model.TipoAviso;
 import pe.agroruta.domain.port.out.NotificacionRepositoryPort;
 
-@Component
 public class NotificacionJdbcAdapter implements NotificacionRepositoryPort {
 
     private static final String COLUMNAS = "id_notificacion, clave_unica, tipo_aviso, correo_destino, asunto, cuerpo, "
@@ -38,7 +35,7 @@ public class NotificacionJdbcAdapter implements NotificacionRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public NotificacionJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public NotificacionJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

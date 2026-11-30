@@ -8,11 +8,9 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.AlertaEnvio;
 import pe.agroruta.domain.model.Coordenada;
@@ -20,7 +18,6 @@ import pe.agroruta.domain.model.Posicion;
 import pe.agroruta.domain.model.TipoAlerta;
 import pe.agroruta.domain.port.out.SeguimientoRepositoryPort;
 
-@Component
 public class SeguimientoJdbcAdapter implements SeguimientoRepositoryPort {
 
     private static final String COLUMNAS_POSICION =
@@ -46,7 +43,7 @@ public class SeguimientoJdbcAdapter implements SeguimientoRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public SeguimientoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public SeguimientoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

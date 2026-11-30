@@ -37,6 +37,7 @@ public class SeguimientoWsController {
     public record ErrorMensaje(String detalle) {
     }
 
+    /** Depende de la interfaz; la clase concreta (SeguimientoConductorService) se une en SeguimientoConfig. */
     private final SeguimientoConductorUseCase seguimiento;
 
     public SeguimientoWsController(SeguimientoConductorUseCase seguimiento) {

@@ -5,11 +5,9 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.Dinero;
@@ -17,7 +15,6 @@ import pe.agroruta.domain.model.EstadoPago;
 import pe.agroruta.domain.model.Pago;
 import pe.agroruta.domain.port.out.PagoRepositoryPort;
 
-@Component
 public class PagoJdbcAdapter implements PagoRepositoryPort {
 
     private static final String COLUMNAS = "id_pago, id_liquidacion, id_pedido, monto, estado_pago, "
@@ -42,7 +39,7 @@ public class PagoJdbcAdapter implements PagoRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public PagoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public PagoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

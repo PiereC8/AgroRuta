@@ -6,9 +6,7 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.HechoDelNegocio.AlertaDeEnvio;
@@ -20,7 +18,6 @@ import pe.agroruta.domain.model.HechoDelNegocio.PagoRecibido;
 import pe.agroruta.domain.model.TipoAlerta;
 import pe.agroruta.domain.port.out.RevisionRepositoryPort;
 
-@Component
 public class RevisionJdbcAdapter implements RevisionRepositoryPort {
 
     private static final int LIMITE = 500;
@@ -33,7 +30,7 @@ public class RevisionJdbcAdapter implements RevisionRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public RevisionJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public RevisionJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

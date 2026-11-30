@@ -5,17 +5,14 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Negocio;
 import pe.agroruta.domain.model.Plan;
 import pe.agroruta.domain.port.out.NegocioRepositoryPort;
 
-@Component
 public class NegocioJdbcAdapter implements NegocioRepositoryPort {
 
     private static final RowMapper<Negocio> FILA = (rs, fila) -> new Negocio(
@@ -27,7 +24,7 @@ public class NegocioJdbcAdapter implements NegocioRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public NegocioJdbcAdapter(@Qualifier("plataformaJdbc") JdbcTemplate jdbc) {
+    public NegocioJdbcAdapter(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

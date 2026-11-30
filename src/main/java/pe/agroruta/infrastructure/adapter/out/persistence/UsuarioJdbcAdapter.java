@@ -8,18 +8,15 @@ import java.util.function.Function;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Rol;
 import pe.agroruta.domain.model.Usuario;
 import pe.agroruta.domain.port.out.UsuarioRepositoryPort;
 import pe.agroruta.infrastructure.config.TenantContext;
 
-@Component
 public class UsuarioJdbcAdapter implements UsuarioRepositoryPort {
 
     private static final String COLUMNAS = "id_usuario, nombre_usuario, hash_clave, rol_usuario, "
@@ -43,8 +40,8 @@ public class UsuarioJdbcAdapter implements UsuarioRepositoryPort {
     private final Destino plataforma;
     private final Destino negocio;
 
-    public UsuarioJdbcAdapter(@Qualifier("plataformaJdbc") JdbcTemplate plataformaJdbc,
-                              @Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public UsuarioJdbcAdapter(JdbcTemplate plataformaJdbc,
+                              DataSource negociosDataSource) {
         this.plataforma = new Destino(plataformaJdbc, "administrador_plataforma");
         this.negocio = new Destino(new JdbcTemplate(negociosDataSource), "usuario");
     }

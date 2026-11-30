@@ -4,19 +4,16 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.port.out.CorrelativoPort;
 
 /** Un solo contador por serie en la base central, porque todos los negocios comparten la cuenta del proveedor. */
-@Component
 public class CorrelativoJdbcAdapter implements CorrelativoPort {
 
     private final JdbcTemplate jdbc;
 
-    public CorrelativoJdbcAdapter(@Qualifier("plataformaJdbc") JdbcTemplate jdbc) {
+    public CorrelativoJdbcAdapter(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

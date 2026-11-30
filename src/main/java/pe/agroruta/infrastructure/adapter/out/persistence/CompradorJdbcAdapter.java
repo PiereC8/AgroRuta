@@ -5,17 +5,14 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Comprador;
 import pe.agroruta.domain.model.TipoComprador;
 import pe.agroruta.domain.port.out.CompradorRepositoryPort;
 
 // RFF-04: guarda y lee compradores en MySQL (JdbcTemplate).
-@Component
 public class CompradorJdbcAdapter implements CompradorRepositoryPort {
 
     private static final String COLUMNAS = "id_comprador, nombre_comprador, tipo_comprador, documento_comprador, "
@@ -33,7 +30,7 @@ public class CompradorJdbcAdapter implements CompradorRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public CompradorJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public CompradorJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

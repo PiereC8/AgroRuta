@@ -3,20 +3,17 @@ package pe.agroruta.infrastructure.adapter.out.persistence;
 import java.time.Instant;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.EnlaceEnvio;
 import pe.agroruta.domain.model.TipoEnlace;
 import pe.agroruta.domain.port.out.EnlaceEnvioRepositoryPort;
 
-@Component
 public class EnlaceEnvioJdbcAdapter implements EnlaceEnvioRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public EnlaceEnvioJdbcAdapter(@Qualifier("plataformaJdbc") JdbcTemplate jdbc) {
+    public EnlaceEnvioJdbcAdapter(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

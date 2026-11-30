@@ -6,9 +6,7 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.port.out.SesionUsuarioPort;
 import pe.agroruta.infrastructure.config.TenantContext;
@@ -17,12 +15,11 @@ import pe.agroruta.infrastructure.config.TenantContext;
  * RFF-01 (sesión única): guarda en la tabla usuario de cada negocio la huella de la sesión abierta y su último uso.
  * Cómo: cada operación es un solo UPDATE con sus condiciones, así dos dispositivos que entran a la vez no ganan los dos.
  */
-@Component
 public class SesionUsuarioJdbcAdapter implements SesionUsuarioPort {
 
     private final JdbcTemplate jdbc;
 
-    public SesionUsuarioJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public SesionUsuarioJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

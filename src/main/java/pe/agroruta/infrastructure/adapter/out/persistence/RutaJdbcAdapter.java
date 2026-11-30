@@ -7,21 +7,18 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Coordenada;
 import pe.agroruta.domain.model.Trayecto;
 import pe.agroruta.domain.port.out.RutaRepositoryPort;
 
 /** Los puntos se guardan en una sola columna de texto: "lat,lon;lat,lon;..." (la ruta no se consulta por punto). */
-@Component
 public class RutaJdbcAdapter implements RutaRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public RutaJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public RutaJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

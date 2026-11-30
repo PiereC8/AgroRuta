@@ -6,21 +6,18 @@ import java.util.TreeMap;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.CondicionesDestino;
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.port.out.CondicionesDestinoPort;
 
 /** Lee directo de la base (sin el caché del cotizador) para mostrar lo recién guardado. */
-@Component
 public class CondicionesDestinoJdbcAdapter implements CondicionesDestinoPort {
 
     private final JdbcTemplate jdbc;
 
-    public CondicionesDestinoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public CondicionesDestinoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

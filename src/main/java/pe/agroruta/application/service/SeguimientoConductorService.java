@@ -31,6 +31,10 @@ import pe.agroruta.domain.port.out.RutaPort;
 import pe.agroruta.domain.port.out.RutaRepositoryPort;
 import pe.agroruta.domain.port.out.SeguimientoRepositoryPort;
 
+/**
+ * Sin @Service a propósito: la capa de aplicación no conoce a Spring. Se crea en infrastructure/config/SeguimientoConfig,
+ * donde se le entregan sus puertos. Las reglas (llegó, detenido, ETA) las toma de ReglasSeguimiento.
+ */
 public class SeguimientoConductorService implements SeguimientoConductorUseCase {
 
     /** Una posición recién tomada: las más viejas son de una cola enviada tras recuperar la señal. */

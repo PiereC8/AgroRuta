@@ -5,11 +5,9 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.Envio;
@@ -17,7 +15,6 @@ import pe.agroruta.domain.model.EstadoEnvio;
 import pe.agroruta.domain.port.out.EnvioRepositoryPort;
 
 // RFF-08: guarda y lee envíos en MySQL (JdbcTemplate).
-@Component
 public class EnvioJdbcAdapter implements EnvioRepositoryPort {
 
     private static final String COLUMNAS = "id_envio, id_pedido, id_lote, id_vehiculo, id_transportista, "
@@ -37,7 +34,7 @@ public class EnvioJdbcAdapter implements EnvioRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public EnvioJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public EnvioJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

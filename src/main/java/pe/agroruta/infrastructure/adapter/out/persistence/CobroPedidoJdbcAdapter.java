@@ -8,20 +8,17 @@ import java.util.Map;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.ResumenCobro;
 import pe.agroruta.domain.port.out.CobroPedidoPort;
 
-@Component
 public class CobroPedidoJdbcAdapter implements CobroPedidoPort {
 
     private final JdbcTemplate jdbc;
 
-    public CobroPedidoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public CobroPedidoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

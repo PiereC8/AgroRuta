@@ -7,17 +7,14 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Comprobante;
 import pe.agroruta.domain.model.EstadoComprobante;
 import pe.agroruta.domain.model.TipoComprobante;
 import pe.agroruta.domain.port.out.ComprobanteRepositoryPort;
 
-@Component
 public class ComprobanteJdbcAdapter implements ComprobanteRepositoryPort {
 
     private static final String COLUMNAS = "id_comprobante, id_pago, tipo_comprobante, serie, numero, "
@@ -41,7 +38,7 @@ public class ComprobanteJdbcAdapter implements ComprobanteRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public ComprobanteJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public ComprobanteJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

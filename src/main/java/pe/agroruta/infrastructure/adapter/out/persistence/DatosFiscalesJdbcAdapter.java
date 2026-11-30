@@ -2,19 +2,16 @@ package pe.agroruta.infrastructure.adapter.out.persistence;
 
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.DatosFiscales;
 import pe.agroruta.domain.port.out.DatosFiscalesPort;
 
-@Component
 public class DatosFiscalesJdbcAdapter implements DatosFiscalesPort {
 
     private final JdbcTemplate jdbc;
 
-    public DatosFiscalesJdbcAdapter(@Qualifier("plataformaJdbc") JdbcTemplate jdbc) {
+    public DatosFiscalesJdbcAdapter(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

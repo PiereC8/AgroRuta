@@ -5,6 +5,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.OptionalLong;
 
+/**
+ * Reglas del seguimiento como funciones puras (sin estado ni dependencias): por eso son estáticas y no tienen
+ * interfaz. Las pruebas las ejercen directamente con datos, sin necesidad de reemplazarlas.
+ */
 public final class ReglasSeguimiento {
 
     public static final double RADIO_LLEGADA_METROS = 300;

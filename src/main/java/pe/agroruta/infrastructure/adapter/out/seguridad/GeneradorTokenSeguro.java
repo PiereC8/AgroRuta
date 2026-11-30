@@ -7,11 +7,9 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.HexFormat;
 
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.port.out.GeneradorTokenPort;
 
-@Component
 public class GeneradorTokenSeguro implements GeneradorTokenPort {
 
     private static final int BYTES = 32;

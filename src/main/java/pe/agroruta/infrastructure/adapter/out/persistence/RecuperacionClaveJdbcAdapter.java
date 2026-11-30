@@ -7,19 +7,16 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.port.out.RecuperacionClavePort;
 import pe.agroruta.infrastructure.config.TenantContext;
 
-@Component
 public class RecuperacionClaveJdbcAdapter implements RecuperacionClavePort {
 
     private final JdbcTemplate jdbc;
 
-    public RecuperacionClaveJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public RecuperacionClaveJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

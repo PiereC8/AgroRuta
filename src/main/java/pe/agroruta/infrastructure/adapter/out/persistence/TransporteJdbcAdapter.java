@@ -5,17 +5,14 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Transportista;
 import pe.agroruta.domain.model.Vehiculo;
 import pe.agroruta.domain.port.out.TransporteRepositoryPort;
 
 // RFF-04: guarda y lee transportistas y vehículos en MySQL (JdbcTemplate).
-@Component
 public class TransporteJdbcAdapter implements TransporteRepositoryPort {
 
     private static final String COLUMNAS_TRANSPORTISTA =
@@ -38,7 +35,7 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public TransporteJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public TransporteJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

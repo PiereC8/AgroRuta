@@ -9,10 +9,8 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.EstadoPedido;
@@ -20,7 +18,6 @@ import pe.agroruta.domain.model.Pedido;
 import pe.agroruta.domain.port.out.PedidoRepositoryPort;
 
 // RFF-07: guarda y lee pedidos en MySQL (JdbcTemplate) y suma los kg comprometidos.
-@Component
 public class PedidoJdbcAdapter implements PedidoRepositoryPort {
 
     private static final String COLUMNAS = "id_pedido, id_comprador, id_lote, id_destino_venta, cantidad_kg, "
@@ -39,7 +36,7 @@ public class PedidoJdbcAdapter implements PedidoRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public PedidoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public PedidoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

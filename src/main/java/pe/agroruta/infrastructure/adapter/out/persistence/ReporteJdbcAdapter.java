@@ -6,16 +6,13 @@ import java.util.List;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.FilaEntrega;
 import pe.agroruta.domain.model.FiltroReporte;
 import pe.agroruta.domain.port.out.ReporteRepositoryPort;
 
-@Component
 public class ReporteJdbcAdapter implements ReporteRepositoryPort {
 
     private static final ZoneId LIMA = ZoneId.of("America/Lima");
@@ -28,7 +25,7 @@ public class ReporteJdbcAdapter implements ReporteRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public ReporteJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public ReporteJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

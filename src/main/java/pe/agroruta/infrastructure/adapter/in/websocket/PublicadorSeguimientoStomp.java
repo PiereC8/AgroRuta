@@ -1,14 +1,12 @@
 package pe.agroruta.infrastructure.adapter.in.websocket;
 
 import org.springframework.messaging.simp.SimpMessagingTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.AlertaEnvio;
 import pe.agroruta.domain.model.Posicion;
 import pe.agroruta.domain.model.TipoAlerta;
 import pe.agroruta.domain.port.out.PublicadorSeguimientoPort;
 
-@Component
 public class PublicadorSeguimientoStomp implements PublicadorSeguimientoPort {
 
     public record MensajePosicion(String tipo, double latitud, double longitud, Double precisionMetros,

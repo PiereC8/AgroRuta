@@ -9,13 +9,11 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.EstadoLote;
 import pe.agroruta.domain.model.EventoLote;
@@ -25,7 +23,6 @@ import pe.agroruta.domain.port.out.LoteRepositoryPort;
 
 // RFF-05: guarda lotes y su historial en MySQL (JdbcTemplate).
 // buscarParaActualizar usa FOR UPDATE para que dos pedidos a la vez no tomen los mismos kg (RFF-07).
-@Component
 public class LoteJdbcAdapter implements LoteRepositoryPort {
 
     private static final String COLUMNAS_LOTE = "id_lote, producto_lote, cantidad_kg, fecha_cosecha, chacra_origen, "
@@ -50,8 +47,8 @@ public class LoteJdbcAdapter implements LoteRepositoryPort {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaccion;
 
-    public LoteJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource,
-                           @Qualifier("transaccionesNegocios") PlatformTransactionManager transacciones) {
+    public LoteJdbcAdapter(DataSource negociosDataSource,
+                           PlatformTransactionManager transacciones) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
         this.transaccion = new TransactionTemplate(transacciones);
     }

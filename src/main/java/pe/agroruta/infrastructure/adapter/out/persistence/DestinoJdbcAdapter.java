@@ -10,11 +10,9 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Coordenada;
 import pe.agroruta.domain.model.DestinoVenta;
@@ -24,7 +22,6 @@ import pe.agroruta.domain.port.out.PreciosDestinoPort;
 import pe.agroruta.domain.port.out.UbicacionDestinoPort;
 
 // RFF-04: guarda y lee destinos, precios y tarifas en MySQL (JdbcTemplate).
-@Component
 public class DestinoJdbcAdapter implements DestinoRepositoryPort, PreciosDestinoPort, UbicacionDestinoPort {
 
     private static final String COLUMNAS = "id_destino_venta, nombre_destino, ciudad_destino, es_local, destino_activo";
@@ -38,7 +35,7 @@ public class DestinoJdbcAdapter implements DestinoRepositoryPort, PreciosDestino
 
     private final JdbcTemplate jdbc;
 
-    public DestinoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public DestinoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

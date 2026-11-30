@@ -6,9 +6,7 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.ReglasVerificacion;
 import pe.agroruta.domain.model.Rol;
@@ -16,12 +14,11 @@ import pe.agroruta.domain.port.out.VerificacionSesionPort;
 import pe.agroruta.infrastructure.config.TenantContext;
 
 /** RFF-01: guarda los desafíos de la verificación en dos pasos en la base del negocio (tabla verificacion_sesion). */
-@Component
 public class VerificacionSesionJdbcAdapter implements VerificacionSesionPort {
 
     private final JdbcTemplate jdbc;
 
-    public VerificacionSesionJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public VerificacionSesionJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

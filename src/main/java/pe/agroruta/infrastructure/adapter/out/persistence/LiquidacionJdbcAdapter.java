@@ -5,17 +5,14 @@ import java.util.Optional;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.Liquidacion;
 import pe.agroruta.domain.port.out.LiquidacionRepositoryPort;
 
 // RFF-12: guarda y lee liquidaciones en MySQL (JdbcTemplate).
-@Component
 public class LiquidacionJdbcAdapter implements LiquidacionRepositoryPort {
 
     private static final String COLUMNAS = "id_liquidacion, id_lote, id_pedido, id_envio, cantidad_despachada_kg, "
@@ -44,7 +41,7 @@ public class LiquidacionJdbcAdapter implements LiquidacionRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public LiquidacionJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public LiquidacionJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 

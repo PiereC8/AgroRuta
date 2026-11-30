@@ -9,17 +9,14 @@ import java.util.stream.Collectors;
 
 import javax.sql.DataSource;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
-import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.MiembroEquipo;
 import pe.agroruta.domain.model.Rol;
 import pe.agroruta.domain.port.out.EquipoRepositoryPort;
 
-@Component
 public class EquipoJdbcAdapter implements EquipoRepositoryPort {
 
     private static final String COLUMNAS = "id_usuario, nombre_usuario, rol_usuario, correo_usuario, avisos_activos, "
@@ -35,7 +32,7 @@ public class EquipoJdbcAdapter implements EquipoRepositoryPort {
 
     private final JdbcTemplate jdbc;
 
-    public EquipoJdbcAdapter(@Qualifier("negociosDataSource") DataSource negociosDataSource) {
+    public EquipoJdbcAdapter(DataSource negociosDataSource) {
         this.jdbc = new JdbcTemplate(negociosDataSource);
     }
 
