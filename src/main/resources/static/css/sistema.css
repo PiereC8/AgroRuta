@@ -1055,6 +1055,12 @@ a {
     white-space: normal;
 }
 
+/* ---------- Clima en la ruta ---------- */
+
+.clima > * + * {
+    margin-top: 8px;
+}
+
 /* ---------- Código QR ---------- */
 
 .codigo-qr {

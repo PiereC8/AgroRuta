@@ -27,6 +27,10 @@ public sealed interface HechoDelNegocio {
             implements HechoDelNegocio {
     }
 
+    /** Un envío activo tiene delante un aviso grave (naranja o rojo) de SENAMHI. */
+    record ClimaGraveEnEnvio(ClimaEnvio clima, String destino) implements HechoDelNegocio {
+    }
+
     record ResumenSemanal(LocalDate desde, LocalDate hasta, Resumen resumen) implements HechoDelNegocio {
     }
 }

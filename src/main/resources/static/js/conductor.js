@@ -4,6 +4,7 @@
     const INTERVALO_MS = 15000;
     const TIEMPO_ACUSE_MS = 10000;
     const ESPERA_MAXIMA_RECONEXION_MS = 10000;
+    const REFRESCO_CLIMA_MS = 15 * 60 * 1000;
 
     const $ = (id) => document.getElementById(id);
     const token = new URLSearchParams(location.hash.slice(1)).get('t');
@@ -385,6 +386,21 @@
         await actualizarPendientes();
         await tomarPosicion();
         estado.temporizador = setInterval(tomarPosicion, INTERVALO_MS);
+        // Con la primera posición el servidor ya tiene la ruta completa.
+        actualizarClima();
+    }
+
+    // Avisos de SENAMHI del camino. Si no hay señal o falla, se deja lo último que se mostró.
+    async function actualizarClima() {
+        try {
+            const respuesta = await fetch('/api/publico/clima',
+                {headers: {'X-Token-Seguimiento': token}, cache: 'no-store'});
+            if (respuesta.ok) {
+                window.Clima.pintar($('clima'), await respuesta.json());
+            }
+        } catch (e) {
+            // Sin señal: se reintenta en la próxima vuelta.
+        }
     }
 
     function detener(motivo) {
@@ -458,6 +474,8 @@
         mostrar('sin-enlace', true);
     } else {
         mostrar('consentimiento', true);
+        actualizarClima();
+        setInterval(actualizarClima, REFRESCO_CLIMA_MS);
         $('comenzar').addEventListener('click', () => comenzar(false));
         $('detener').addEventListener('click', () => detener());
         vigilarPermiso();

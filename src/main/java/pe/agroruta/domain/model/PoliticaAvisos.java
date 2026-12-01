@@ -3,10 +3,12 @@ package pe.agroruta.domain.model;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
 import pe.agroruta.domain.model.HechoDelNegocio.AlertaDeEnvio;
+import pe.agroruta.domain.model.HechoDelNegocio.ClimaGraveEnEnvio;
 import pe.agroruta.domain.model.HechoDelNegocio.CobroVencido;
 import pe.agroruta.domain.model.HechoDelNegocio.ComprobanteAtascado;
 import pe.agroruta.domain.model.HechoDelNegocio.ComprobanteRechazado;
@@ -38,6 +40,7 @@ public record PoliticaAvisos(BigDecimal mermaAltaPorcentaje) {
                     c.comprador() + " debe " + soles(c.monto()) + " desde hace " + c.dias()
                             + " días. Aún no hay un pago aprobado."));
             case AlertaDeEnvio a -> deAlerta(a);
+            case ClimaGraveEnEnvio c -> deClima(c);
             case ResumenSemanal r -> List.of(deResumen(r));
         };
     }
@@ -79,6 +82,37 @@ public record PoliticaAvisos(BigDecimal mermaAltaPorcentaje) {
         };
         return List.of(new Aviso("alerta-envio:" + a.idAlerta(), tipo, titulo + " (envío " + a.idEnvio() + ")",
                 titulo + ": envío " + a.idEnvio() + " hacia " + a.destino() + ". " + a.descripcion()));
+    }
+
+    /** Un correo por envío y nivel: solo se repite si el clima empeora o si ya se pudo revisar otra parte del viaje. */
+    private List<Aviso> deClima(ClimaGraveEnEnvio c) {
+        List<AvisoClima> graves = c.clima().clima().graves();
+        if (graves.isEmpty()) {
+            return List.of();
+        }
+        AvisoClima peor = graves.stream().max(Comparator.comparingInt(AvisoClima::nivel)).orElseThrow();
+        String envio = "envío " + c.clima().idEnvio();
+        StringBuilder cuerpo = new StringBuilder("El " + envio + " va hacia " + c.destino() + ". ")
+                .append(c.clima().mensaje()).append("\n");
+        for (AvisoClima a : graves) {
+            cuerpo.append("\n- Nivel ").append(a.nivel()).append(" (").append(a.color()).append("): ")
+                    .append(a.titulo());
+            if (c.clima().alcance() != ClimaEnvio.Alcance.DESTINO) {
+                cuerpo.append(a.kmHastaZona() == 0 ? ", el vehículo ya está en la zona"
+                        : String.format(Locale.US, ", a unos %.0f km", a.kmHastaZona()));
+            }
+            cuerpo.append('.');
+            if (a.descripcion() != null) {
+                cuerpo.append(' ').append(a.descripcion());
+            }
+            if (a.recomendacion() != null) {
+                cuerpo.append(" Recomendación: ").append(a.recomendacion());
+            }
+        }
+        cuerpo.append("\n\nFuente: SENAMHI.");
+        return List.of(new Aviso("clima-envio:" + c.clima().idEnvio() + ":" + c.clima().alcance() + ":" + peor.nivel(),
+                TipoAviso.CLIMA_EN_RUTA, "Aviso de clima " + peor.color().toLowerCase(Locale.ROOT) + " (" + envio + ")",
+                cuerpo.toString()));
     }
 
     private Aviso deResumen(ResumenSemanal r) {

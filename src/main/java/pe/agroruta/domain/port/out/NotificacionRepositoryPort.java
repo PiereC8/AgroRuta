@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import pe.agroruta.domain.model.Notificacion;
+import pe.agroruta.domain.model.TipoAviso;
 
 /** La bandeja de salida de correos del negocio en curso. */
 public interface NotificacionRepositoryPort {
@@ -17,4 +18,7 @@ public interface NotificacionRepositoryPort {
     void guardar(Notificacion notificacion);
 
     List<Notificacion> recientes(int limite);
+
+    /** Cuántos correos de ese tipo se dejaron en la bandeja desde esa fecha. */
+    int contarDesde(TipoAviso tipo, Instant desde);
 }

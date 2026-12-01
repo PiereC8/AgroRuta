@@ -1,6 +1,7 @@
 package pe.agroruta.domain.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -79,6 +80,21 @@ public record Trayecto(List<Coordenada> puntos, double distanciaMetros, long dur
             acumulado += largo;
         }
         return new Medida(mejorRecorrido, Math.max(0, total - mejorRecorrido), mejorDesvio);
+    }
+
+    /** El camino desde esa posición hasta el final: lo ya recorrido queda fuera. */
+    public List<Coordenada> puntosQueFaltanDesde(Coordenada posicion) {
+        double recorrido = medirDesde(posicion).metrosRecorridos();
+        List<Coordenada> faltan = new ArrayList<>();
+        faltan.add(posicion);
+        double acumulado = 0;
+        for (int i = 1; i < puntos.size(); i++) {
+            acumulado += puntos.get(i - 1).distanciaMetrosA(puntos.get(i));
+            if (acumulado > recorrido || i == puntos.size() - 1) {
+                faltan.add(puntos.get(i));
+            }
+        }
+        return faltan;
     }
 
     public List<Coordenada> puntos() {

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import pe.agroruta.domain.model.Negocio;
 import pe.agroruta.domain.port.in.DespacharNotificacionesUseCase;
+import pe.agroruta.domain.port.in.RevisarClimaUseCase;
 import pe.agroruta.domain.port.in.RevisarNegocioUseCase;
 import pe.agroruta.domain.port.out.NegocioRepositoryPort;
 
@@ -25,12 +26,14 @@ public class TareasDeAvisos {
     private final NegocioRepositoryPort negocios;
     private final RevisarNegocioUseCase revision;
     private final DespacharNotificacionesUseCase notificaciones;
+    private final RevisarClimaUseCase clima;
 
     public TareasDeAvisos(NegocioRepositoryPort negocios, RevisarNegocioUseCase revision,
-                          DespacharNotificacionesUseCase notificaciones) {
+                          DespacharNotificacionesUseCase notificaciones, RevisarClimaUseCase clima) {
         this.negocios = negocios;
         this.revision = revision;
         this.notificaciones = notificaciones;
+        this.clima = clima;
     }
 
     /** Cada minuto: busca lo que acaba de pasar y envía lo que esté en la bandeja. */
@@ -43,6 +46,12 @@ public class TareasDeAvisos {
                 REGISTRO.info("Correos enviados en {}: {}", n.identificadorNegocio(), enviados);
             }
         });
+    }
+
+    /** Cada 15 minutos: cruza los envíos activos con los avisos de SENAMHI. */
+    @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT15M")
+    public void cadaQuinceMinutos() {
+        porNegocio("revisar el clima", n -> clima.revisar());
     }
 
     /** Cada hora en punto y cinco: comprobantes y cobros que se quedaron sin atender. */

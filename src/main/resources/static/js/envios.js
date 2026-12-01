@@ -25,6 +25,7 @@
     let vehiculos = [];
     let transportistas = [];
     let filtro = '';
+    let climaActivo = false;
 
     const pedidoDe = (id) => pedidos.find((p) => p.idPedido === id);
     const compradorDe = (id) => (compradores.find((c) => c.idComprador === id) || {}).nombreComprador || '—';
@@ -394,12 +395,47 @@
         await window.Ui.detalle({titulo: 'Enlaces del envío ' + envio.idEnvio, contenido, ancho: true});
     }
 
+    // Avisos de SENAMHI que cruza el envío. El clima es un extra: si falla, el resto de la pantalla sigue igual.
+    async function pintarClima(caja, envio) {
+        try {
+            window.Clima.pintar(caja, await window.Api.pedir('/api/envios/' + envio.idEnvio + '/clima'));
+        } catch (error) {
+            caja.replaceChildren(el('p', 'suave', 'No se pudo revisar el clima: ' + error.message));
+        }
+    }
+
+    // El botón «Clima» solo se muestra si el servicio está conectado; se pregunta una vez con cualquier programado.
+    async function revisarSiHayClima() {
+        const programado = envios.find((e) => e.estadoEnvio === 'PROGRAMADO');
+        if (climaActivo || !programado) {
+            return;
+        }
+        try {
+            const datos = await window.Api.pedir('/api/envios/' + programado.idEnvio + '/clima');
+            climaActivo = datos.estado !== 'DESACTIVADO';
+        } catch (error) {
+            climaActivo = false;
+        }
+        if (climaActivo) {
+            pintar();
+        }
+    }
+
+    async function verClima(envio) {
+        const contenido = el('div');
+        contenido.appendChild(el('p', 'suave', 'Revisando los avisos de SENAMHI…'));
+        const cerrado = window.Ui.detalle({titulo: 'Clima del envío ' + envio.idEnvio, contenido});
+        await pintarClima(contenido, envio);
+        await cerrado;
+    }
+
     async function verMapa(envio) {
         const contenido = el('div');
         const resumen = el('p', 'bloque');
         const mapa = el('div', 'mapa');
         const alertas = el('div', 'bloque');
-        contenido.append(resumen, mapa, alertas);
+        const clima = el('div', 'bloque');
+        contenido.append(resumen, mapa, clima, alertas);
         let temporizador = null;
         let vista = null;
         const marcas = {destino: null, trazo: null};
@@ -502,6 +538,7 @@
         setTimeout(() => vista.invalidateSize(), 300);
         capa = new window.RutaSimulada.Capa(vista);
         await actualizar();
+        pintarClima(clima, envio);
         let reloj = null;
         if (envio.estadoEnvio === 'EN_RUTA') {
             temporizador = setInterval(actualizar, REFRESCO_MAPA_MS);
@@ -517,6 +554,9 @@
         const botones = [];
         if (e.estadoEnvio === 'PROGRAMADO') {
             botones.push(window.Ui.boton('Iniciar ruta', '', () => iniciarRuta(e)));
+            if (climaActivo) {
+                botones.push(window.Ui.boton('Clima', 'boton-secundario', () => verClima(e)));
+            }
         }
         if (e.estadoEnvio === 'EN_RUTA') {
             botones.push(window.Ui.boton('Registrar entrega', '', () => registrarEntrega(e)));
@@ -604,6 +644,7 @@
                 window.Api.pedir('/api/destinos'), window.Api.pedir('/api/vehiculos'),
                 window.Api.pedir('/api/transportistas').catch(() => [])]);
             await lista.cargar();
+            revisarSiHayClima();
         } catch (error) {
             window.Ui.errorDePagina(error.message);
         }

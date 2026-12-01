@@ -43,6 +43,13 @@ agroruta:
     # osrm calcula el camino por carretera; lineal usa una línea recta y no llama a ningún servicio.
     proveedor: ${RUTAS_PROVEEDOR:osrm}
     url-base: ${RUTAS_URL_BASE:https://router.project-osrm.org}
+  clima:
+    # Servicio agroruta-integraciones (avisos de SENAMHI). Vacío: el clima queda apagado.
+    url-base: ${CLIMA_URL_BASE:}
+    # La misma clave que CLAVE_SERVICIO en agroruta-integraciones.
+    clave: ${CLIMA_CLAVE:}
+    # Correos de clima por negocio y por día, para no agotar el cupo diario de correos.
+    maximo-correos-diarios: ${CLIMA_MAXIMO_CORREOS_DIARIOS:20}
   correo:
     servidor: ${CORREO_SERVIDOR:smtp.gmail.com}
     puerto: ${CORREO_PUERTO:587}

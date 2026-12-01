@@ -25,12 +25,18 @@ import pe.agroruta.domain.model.MiembroEquipo;
 import pe.agroruta.domain.model.Notificacion;
 import pe.agroruta.domain.model.PoliticaAvisos;
 import pe.agroruta.domain.model.Rol;
+import pe.agroruta.domain.model.TipoAviso;
 import pe.agroruta.domain.port.out.EnvioCorreoPort;
 import pe.agroruta.domain.port.out.NotificacionRepositoryPort;
 
 class AvisosServiceTest {
 
     static class BandejaEnMemoria implements NotificacionRepositoryPort {
+        @Override
+        public int contarDesde(TipoAviso tipo, Instant desde) {
+            return (int) todas.stream().filter(n -> n.tipo() == tipo && !n.fechaCreacion().isBefore(desde)).count();
+        }
+
         final List<Notificacion> todas = new ArrayList<>();
         final Set<String> claves = new HashSet<>();
         boolean fallar;

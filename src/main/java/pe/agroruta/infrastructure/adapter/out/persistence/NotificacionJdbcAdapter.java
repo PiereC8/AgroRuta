@@ -73,4 +73,11 @@ public class NotificacionJdbcAdapter implements NotificacionRepositoryPort {
         return jdbc.query("SELECT " + COLUMNAS + " FROM notificacion ORDER BY fecha_creacion DESC, "
                 + "id_notificacion DESC LIMIT ?", FILA, limite);
     }
+
+    @Override
+    public int contarDesde(TipoAviso tipo, Instant desde) {
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM notificacion WHERE tipo_aviso = ? "
+                + "AND fecha_creacion >= ?", Integer.class, tipo.name(), Sql.marca(desde));
+        return total == null ? 0 : total;
+    }
 }

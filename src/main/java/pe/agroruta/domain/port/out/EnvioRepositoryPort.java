@@ -1,5 +1,6 @@
 package pe.agroruta.domain.port.out;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,9 @@ public interface EnvioRepositoryPort {
     Optional<Envio> buscarPorId(Long idEnvio);
 
     List<Envio> listar(int pagina, int tamano);
+
+    /** Programados o en ruta cuya salida (o programación, si no salió) es de esa fecha en adelante. */
+    List<Envio> listarActivosDesde(Instant desde);
 
     /** ¿Algún envío de ese lote va en ruta? Con eso se calcula el estado del lote. */
     boolean existeEnRutaDeLote(Long idLote);

@@ -1,5 +1,6 @@
 package pe.agroruta.infrastructure.adapter.out.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -78,6 +79,12 @@ public class EnvioJdbcAdapter implements EnvioRepositoryPort {
     public List<Envio> listar(int pagina, int tamano) {
         return jdbc.query("SELECT " + COLUMNAS + " FROM envio ORDER BY id_envio DESC LIMIT ? OFFSET ?", FILA,
                 tamano, (long) pagina * tamano);
+    }
+
+    @Override
+    public List<Envio> listarActivosDesde(Instant desde) {
+        return jdbc.query("SELECT " + COLUMNAS + " FROM envio WHERE estado_envio IN ('PROGRAMADO', 'EN_RUTA') "
+                + "AND COALESCE(fecha_salida, fecha_programada) >= ? ORDER BY id_envio", FILA, Sql.marca(desde));
     }
 
     @Override

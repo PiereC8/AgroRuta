@@ -272,6 +272,14 @@ final class Falsos {
         final List<Envio> envios = new ArrayList<>();
 
         @Override
+        public List<Envio> listarActivosDesde(java.time.Instant desde) {
+            return envios.stream()
+                    .filter(e -> e.estadoEnvio() == EstadoEnvio.PROGRAMADO || e.estadoEnvio() == EstadoEnvio.EN_RUTA)
+                    .filter(e -> !(e.fechaSalida() == null ? e.fechaProgramada() : e.fechaSalida()).isBefore(desde))
+                    .toList();
+        }
+
+        @Override
         public Envio guardarNuevo(Envio envio) {
             Envio guardado = envio.conId((long) envios.size() + 1);
             envios.add(guardado);

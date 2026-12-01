@@ -27,7 +27,7 @@ class EnsamblajeCompletoTest {
             .withInitializer(new ConfigDataApplicationContextInitializer())
             .withUserConfiguration(PuertosCompartidosConfig.class, AccesoConfig.class, CatalogosConfig.class,
                     OperacionConfig.class, SeguimientoConfig.class, CobroConfig.class, ReportesConfig.class,
-                    AvisosConfig.class, ProveedoresExternosConfig.class, PiezasDeInfraestructura.class)
+                    AvisosConfig.class, ClimaConfig.class, ProveedoresExternosConfig.class, PiezasDeInfraestructura.class)
             .withPropertyValues("agroruta.jwt.secreto=secreto-de-prueba-de-al-menos-32-caracteres",
                     "agroruta.bd.usuario=u", "agroruta.bd.clave=c");
 
@@ -72,7 +72,7 @@ class EnsamblajeCompletoTest {
             assertThat(ctx).hasNotFailed();
             String[] casosDeUso = new File("src/main/java/pe/agroruta/domain/port/in")
                     .list((dir, nombre) -> nombre.endsWith(".java"));
-            assertThat(casosDeUso).hasSize(43);
+            assertThat(casosDeUso).hasSize(45);
             for (String archivo : casosDeUso) {
                 Class<?> tipo = Class.forName(PAQUETE_CASOS_DE_USO + "." + archivo.replace(".java", ""));
                 assertThat(ctx.getBeansOfType(tipo)).as(tipo.getSimpleName()).hasSize(1);
