@@ -3,12 +3,21 @@ package pe.agroruta.domain.port.in;
 import java.util.List;
 
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.TipoComprador;
 
 public interface AdministrarCompradoresUseCase {
 
+    /** sinVerificar: guardar aunque RENIEC o SUNAT no tengan el documento. */
     Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
-                        String telefonoComprador, String ciudadComprador, String correoComprador);
+                        String telefonoComprador, String ciudadComprador, String correoComprador,
+                        boolean sinVerificar);
+
+    default Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
+                                String telefonoComprador, String ciudadComprador, String correoComprador) {
+        return registrar(nombreComprador, tipoComprador, documentoComprador, telefonoComprador, ciudadComprador,
+                correoComprador, false);
+    }
 
     default Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
                                 String telefonoComprador, String ciudadComprador) {
@@ -18,13 +27,23 @@ public interface AdministrarCompradoresUseCase {
     /** Corrige los datos de un comprador (por ejemplo, agregarle el DNI o RUC para poder cobrarle). */
     Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                          String documentoComprador, String telefonoComprador, String ciudadComprador,
-                         String correoComprador);
+                         String correoComprador, boolean sinVerificar);
+
+    default Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
+                                 String documentoComprador, String telefonoComprador, String ciudadComprador,
+                                 String correoComprador) {
+        return actualizar(idComprador, nombreComprador, tipoComprador, documentoComprador, telefonoComprador,
+                ciudadComprador, correoComprador, false);
+    }
 
     default Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                                  String documentoComprador, String telefonoComprador, String ciudadComprador) {
         return actualizar(idComprador, nombreComprador, tipoComprador, documentoComprador, telefonoComprador,
                 ciudadComprador, null);
     }
+
+    /** Lo que dice el padrón, para llenar el formulario antes de guardar. */
+    ResultadoDocumento consultarDocumento(String documento);
 
     List<Comprador> listar();
 }

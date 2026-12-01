@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.CredencialesInvalidasException;
+import pe.agroruta.domain.model.DocumentoNoEncontradoException;
 import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
 import pe.agroruta.domain.model.ServicioExternoNoDisponibleException;
@@ -48,6 +49,12 @@ public class ManejadorErrores {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<Map<String, String>> cuerpoIlegible(HttpMessageNotReadableException e) {
         return respuesta(HttpStatus.BAD_REQUEST, "El cuerpo de la petición no es válido");
+    }
+
+    /** 422: la pantalla ofrece corregir el documento o guardarlo sin verificar. */
+    @ExceptionHandler(DocumentoNoEncontradoException.class)
+    ResponseEntity<Map<String, String>> documentoNoEncontrado(DocumentoNoEncontradoException e) {
+        return respuesta(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
     }
 
     @ExceptionHandler(DominioException.class)

@@ -47,6 +47,11 @@ agroruta:
     # Servicio agroruta-consultas (panel y reportes sobre vistas). Vacío: los responde el núcleo.
     url-base: ${CONSULTAS_URL_BASE:}
     clave: ${CONSULTAS_CLAVE:}
+  documentos:
+    # DNI y RUC por agroruta-integraciones. Vacío: los compradores se guardan sin verificar.
+    url-base: ${DOCUMENTOS_URL_BASE:}
+    clave: ${DOCUMENTOS_CLAVE:}
+    maximo-diario: ${DOCUMENTOS_MAXIMO_DIARIO:30}
   clima:
     # Servicio agroruta-integraciones (avisos de SENAMHI). Vacío: el clima queda apagado.
     url-base: ${CLIMA_URL_BASE:}

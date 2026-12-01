@@ -1,40 +1,50 @@
 package pe.agroruta.application.service;
 
+import java.time.Clock;
 import java.util.List;
 
 import pe.agroruta.domain.model.Comprador;
 import pe.agroruta.domain.model.ConflictoDominioException;
+import pe.agroruta.domain.model.DocumentoNoEncontradoException;
+import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
+import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.TipoComprador;
 import pe.agroruta.domain.port.in.AdministrarCompradoresUseCase;
 import pe.agroruta.domain.port.out.CompradorRepositoryPort;
+import pe.agroruta.domain.port.out.DocumentoPort;
 
 // RFF-04 (Catálogos): registrar, editar y listar compradores.
 // Cómo: Comprador valida los datos y aquí se evita repetir el DNI/RUC.
 public class AdministrarCompradoresService implements AdministrarCompradoresUseCase {
 
     private final CompradorRepositoryPort compradores;
+    private final DocumentoPort documentos;
+    private final Clock reloj;
 
-    public AdministrarCompradoresService(CompradorRepositoryPort compradores) {
+    public AdministrarCompradoresService(CompradorRepositoryPort compradores, DocumentoPort documentos, Clock reloj) {
         this.compradores = compradores;
+        this.documentos = documentos;
+        this.reloj = reloj;
     }
 
     @Override
     public Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
-                               String telefonoComprador, String ciudadComprador, String correoComprador) {
+                               String telefonoComprador, String ciudadComprador, String correoComprador,
+                               boolean sinVerificar) {
         Comprador comprador = Comprador.nuevo(nombreComprador, tipoComprador, documentoComprador,
                 telefonoComprador, ciudadComprador, correoComprador);
         if (comprador.documentoComprador() != null && compradores.existePorDocumento(comprador.documentoComprador())) {
             throw new ConflictoDominioException(
                     "Ya existe un comprador con el documento " + comprador.documentoComprador());
         }
-        return compradores.guardar(comprador);
+        return compradores.guardar(verificar(comprador, sinVerificar));
     }
 
     @Override
     public Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                                 String documentoComprador, String telefonoComprador, String ciudadComprador,
-                                String correoComprador) {
+                                String correoComprador, boolean sinVerificar) {
         Comprador actual = compradores.buscarPorId(idComprador)
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el comprador " + idComprador));
         Comprador datos = Comprador.nuevo(nombreComprador, tipoComprador, documentoComprador, telefonoComprador,
@@ -45,9 +55,46 @@ public class AdministrarCompradoresService implements AdministrarCompradoresUseC
             throw new ConflictoDominioException("Ya existe un comprador con el documento " + documento);
         }
         Comprador actualizado = new Comprador(idComprador, datos.nombreComprador(), datos.tipoComprador(), documento,
-                datos.telefonoComprador(), datos.ciudadComprador(), datos.correoComprador(), actual.compradorActivo());
+                datos.telefonoComprador(), datos.ciudadComprador(), datos.correoComprador(), actual.compradorActivo(),
+                actual.documentoVerificadoEn());
+        // Solo se vuelve a preguntar si cambió el documento o el nombre, o si aún no estaba verificado.
+        boolean igual = actual.documentoVerificadoEn() != null && documento != null
+                && documento.equals(actual.documentoComprador())
+                && datos.nombreComprador().equals(actual.nombreComprador());
+        if (!igual) {
+            actualizado = verificar(new Comprador(idComprador, datos.nombreComprador(), datos.tipoComprador(),
+                    documento, datos.telefonoComprador(), datos.ciudadComprador(), datos.correoComprador(),
+                    actual.compradorActivo(), null), sinVerificar);
+        }
         compradores.actualizar(actualizado);
         return actualizado;
+    }
+
+    @Override
+    public ResultadoDocumento consultarDocumento(String documento) {
+        String limpio = documento == null ? "" : documento.strip();
+        if (!limpio.matches("\\d{8}|\\d{11}")) {
+            throw new DominioException("El documento debe ser un DNI de 8 dígitos o un RUC de 11 dígitos");
+        }
+        return documentos.consultar(limpio);
+    }
+
+    /**
+     * Primero se pregunta al padrón y recién se guarda: con el nombre oficial si lo encuentra. Si el padrón no
+     * responde, el comprador se guarda sin verificar para no detener la venta.
+     */
+    private Comprador verificar(Comprador comprador, boolean sinVerificar) {
+        if (comprador.documentoComprador() == null) {
+            return comprador;
+        }
+        ResultadoDocumento resultado = documentos.consultar(comprador.documentoComprador());
+        if (resultado.verifica()) {
+            return comprador.verificado(resultado.nombre(), reloj.instant());
+        }
+        if (resultado.estado() == ResultadoDocumento.Estado.NO_ENCONTRADO && !sinVerificar) {
+            throw new DocumentoNoEncontradoException(comprador.documentoComprador());
+        }
+        return comprador;
     }
 
     @Override

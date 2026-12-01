@@ -1,13 +1,20 @@
 package pe.agroruta.infrastructure.config;
 
 import java.time.Clock;
+import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import pe.agroruta.application.service.*;
 import pe.agroruta.domain.port.in.*;
 import pe.agroruta.domain.port.out.*;
+import pe.agroruta.infrastructure.adapter.out.cache.DocumentoPortConMemoria;
+import pe.agroruta.infrastructure.adapter.out.cache.MemoriaConExpiracion;
+import pe.agroruta.infrastructure.adapter.out.documento.DocumentoApagado;
+import pe.agroruta.infrastructure.adapter.out.documento.DocumentoIntegracionesAdapter;
+import pe.agroruta.infrastructure.adapter.out.http.ClienteHttp;
 
 /**
  * Punto de composicion del modulo. Catalogos y lotes: lotes, cotizador, destinos, compradores, transporte y datos fiscales.
@@ -52,8 +59,23 @@ public class CatalogosConfig {
     }
 
     @Bean
-    AdministrarCompradoresUseCase administrarCompradoresUseCase(CompradorRepositoryPort compradores) {
-        return new AdministrarCompradoresService(compradores);
+    AdministrarCompradoresUseCase administrarCompradoresUseCase(CompradorRepositoryPort compradores,
+                                                                DocumentoPort documentos, Clock reloj) {
+        return new AdministrarCompradoresService(compradores, documentos, reloj);
+    }
+
+    /** DNI y RUC: sin dirección configurada queda apagado y los compradores se guardan sin verificar. */
+    @Bean
+    DocumentoPort documentoPort(@Value("${agroruta.documentos.url-base:}") String urlBase,
+                                @Value("${agroruta.documentos.clave:}") String clave,
+                                @Value("${agroruta.documentos.maximo-diario:30}") int maximoDiario, Clock reloj) {
+        if (urlBase.isBlank()) {
+            return new DocumentoApagado();
+        }
+        return new DocumentoPortConMemoria(
+                new DocumentoIntegracionesAdapter(new ClienteHttp(Duration.ofSeconds(2), Duration.ofSeconds(10)),
+                        urlBase.strip(), clave.strip()),
+                new MemoriaConExpiracion(Duration.ofMinutes(10), reloj), maximoDiario, reloj);
     }
 
     @Bean

@@ -305,6 +305,23 @@ window.Ui = (function () {
                 const error = el('span', 'campo__error oculto');
                 error.id = idEntrada + '-error';
                 caja2.append(etiquetaCampo, entrada);
+                if (campo.accion) {
+                    // Botón junto al campo. Recibe las partes del formulario y devuelve el texto del resultado.
+                    const salida = el('p', 'campo__ayuda');
+                    salida.setAttribute('role', 'status');
+                    const pulsar = boton(campo.accion.texto, 'boton-secundario', async () => {
+                        pulsar.disabled = true;
+                        salida.textContent = 'Consultando…';
+                        try {
+                            salida.textContent = await campo.accion.alPulsar(entrada.value.trim(), entradas);
+                        } catch (fallo) {
+                            salida.textContent = fallo.message;
+                        } finally {
+                            pulsar.disabled = false;
+                        }
+                    });
+                    caja2.append(pulsar, salida);
+                }
                 if (campo.ayuda) {
                     const ayuda = el('span', 'campo__ayuda', campo.ayuda);
                     ayuda.id = idEntrada + '-ayuda';

@@ -1,5 +1,6 @@
 package pe.agroruta.domain.model;
 
+import java.time.Instant;
 import java.util.regex.Pattern;
 
 /**
@@ -8,7 +9,8 @@ import java.util.regex.Pattern;
  */
 public record Comprador(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                         String documentoComprador, String telefonoComprador, String ciudadComprador,
-                        String correoComprador, boolean compradorActivo) {
+                        String correoComprador, boolean compradorActivo,
+                        Instant documentoVerificadoEn) {
 
     private static final Pattern FORMATO_DOCUMENTO = Pattern.compile("^(\\d{8}|\\d{11})$");
     private static final Pattern FORMATO_TELEFONO = Pattern.compile("^[0-9+() -]{6,20}$");
@@ -47,11 +49,18 @@ public record Comprador(Long idComprador, String nombreComprador, TipoComprador 
     public static Comprador nuevo(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
                                   String telefonoComprador, String ciudadComprador, String correoComprador) {
         return new Comprador(null, nombreComprador, tipoComprador, documentoComprador, telefonoComprador,
-                ciudadComprador, correoComprador, true);
+                ciudadComprador, correoComprador, true, null);
     }
 
     public Comprador conId(Long nuevoIdComprador) {
         return new Comprador(nuevoIdComprador, nombreComprador, tipoComprador, documentoComprador,
-                telefonoComprador, ciudadComprador, correoComprador, compradorActivo);
+                telefonoComprador, ciudadComprador, correoComprador, compradorActivo, documentoVerificadoEn);
+    }
+
+    /** Con el nombre oficial del padrón y la fecha en que se comprobó. */
+    public Comprador verificado(String nombreOficial, Instant cuando) {
+        String nombre = nombreOficial.length() > 120 ? nombreOficial.substring(0, 120) : nombreOficial;
+        return new Comprador(idComprador, nombre, tipoComprador, documentoComprador, telefonoComprador,
+                ciudadComprador, correoComprador, compradorActivo, cuando);
     }
 }

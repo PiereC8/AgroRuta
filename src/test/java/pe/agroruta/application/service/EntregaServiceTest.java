@@ -58,7 +58,7 @@ class EntregaServiceTest {
 
     private void enRutaHacia(long idDestino) {
         var compradores = new CompradoresEnMemoria();
-        new AdministrarCompradoresService(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
+        Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
         new AdministrarTransporteService(transporte).registrarTransportista("Transportes Andinos", null);
         new AdministrarTransporteService(transporte).registrarVehiculo(1L, "ABC-123", new BigDecimal("2000"));
@@ -188,7 +188,7 @@ class EntregaServiceTest {
                         "dueno.demo", Instant.parse("2026-11-05T15:00:00Z"), LocalDate.of(2026, 11, 6)),
                 new EventoLote(TipoEventoLote.REGISTRO, "registro", "dueno.demo", Instant.now()));
         var compradores = new CompradoresEnMemoria();
-        new AdministrarCompradoresService(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
+        Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
         var gestion = new GestionarPedidosService(pedidos, compradores, lotes, destinos, envios, transaccion, RELOJ);
         gestion.registrar(new Comando(1L, 2L, 1L, new BigDecimal("600"), new BigDecimal("5.00"), "operador.demo"));
@@ -229,7 +229,7 @@ class EntregaServiceTest {
                         "dueno.demo", Instant.parse("2026-11-05T15:00:00Z"), LocalDate.of(2026, 11, 6)),
                 new EventoLote(TipoEventoLote.REGISTRO, "registro", "dueno.demo", Instant.now()));
         var compradores = new CompradoresEnMemoria();
-        new AdministrarCompradoresService(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
+        Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
         new GestionarPedidosService(pedidos, compradores, lotes, destinos, envios, transaccion, RELOJ)
                 .registrar(new Comando(1L, 2L, 1L, new BigDecimal("300"), new BigDecimal("5.00"), "operador.demo"));

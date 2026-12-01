@@ -137,6 +137,12 @@ final class Falsos {
         }
     }
 
+    /** Sin consulta de documentos, como cuando no está conectada. */
+    static AdministrarCompradoresService compradores(CompradorRepositoryPort repositorio) {
+        return new AdministrarCompradoresService(repositorio, d -> pe.agroruta.domain.model.ResultadoDocumento
+                .de(pe.agroruta.domain.model.ResultadoDocumento.Estado.DESACTIVADO), java.time.Clock.systemUTC());
+    }
+
     static class CompradoresEnMemoria implements CompradorRepositoryPort {
         final List<Comprador> compradores = new ArrayList<>();
 

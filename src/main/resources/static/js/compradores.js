@@ -22,7 +22,41 @@
         if (!c.documentoComprador) {
             return '—';
         }
-        return (c.documentoComprador.length === 11 ? 'RUC ' : 'DNI ') + c.documentoComprador;
+        return (c.documentoComprador.length === 11 ? 'RUC ' : 'DNI ') + c.documentoComprador
+            + (c.verificado ? ' ✓ verificado' : '');
+    }
+
+    // Pregunta a RENIEC o SUNAT y llena el formulario. Nada se guarda todavía.
+    async function buscarDocumento(documento, entradas) {
+        const mal = documento ? documentoValido(documento) : 'Escribe primero el DNI o el RUC.';
+        if (mal) {
+            return mal;
+        }
+        const origen = documento.length === 11 ? 'SUNAT' : 'RENIEC';
+        const r = await window.Api.pedir('/api/compradores/consultar-documento',
+            {metodo: 'POST', cuerpo: {documento}});
+        if (r.estado === 'DESACTIVADO') {
+            return 'La consulta a RENIEC y SUNAT no está conectada: escribe los datos a mano.';
+        }
+        if (r.estado === 'NO_DISPONIBLE') {
+            return 'Ahora no se puede consultar. Escribe los datos a mano: se guardará sin verificar.';
+        }
+        if (r.estado === 'NO_ENCONTRADO') {
+            return origen + ' no tiene registrado ese documento. Revisa que esté bien escrito.';
+        }
+        const llenar = (id, valor) => {
+            const entrada = entradas.get(id).entrada;
+            entrada.value = valor;
+            entrada.dispatchEvent(new Event('input'));
+        };
+        llenar('nombreComprador', r.nombre);
+        if (r.ciudad && !entradas.get('ciudadComprador').entrada.value.trim()) {
+            llenar('ciudadComprador', r.ciudad);
+        }
+        const sunat = r.estadoSunat ? ' Estado: ' + r.estadoSunat + (r.condicionSunat ? ', ' + r.condicionSunat : '')
+            + '.' : '';
+        return (r.simulado ? 'Dato SIMULADO, no es de ' + origen + ': ' : 'Datos de ' + origen + ': ') + r.nombre + '.'
+            + sunat;
     }
 
     // Sin comprador: registrar uno nuevo. Con comprador: corregir sus datos (por ejemplo, agregarle el DNI o RUC).
@@ -38,6 +72,7 @@
                     valor: c.tipoComprador, opciones: Object.entries(TIPOS).map(([valor, texto]) => ({valor, texto}))},
                 {id: 'documentoComprador', etiqueta: 'Documento', tipo: 'texto', validar: documentoValido,
                     valor: c.documentoComprador,
+                    accion: {texto: 'Buscar en RENIEC o SUNAT', alPulsar: buscarDocumento},
                     ayuda: 'DNI (8 dígitos) o RUC (11 dígitos). Con RUC se emite factura; sin documento, boleta. '
                         + 'Para cobrar S/ 700 o más hace falta el documento.'},
                 {id: 'telefonoComprador', etiqueta: 'Teléfono', tipo: 'telefono', validar: telefonoValido,
@@ -47,17 +82,30 @@
                     ayuda: 'Opcional. Al despachar su pedido le llega solo el enlace para seguirlo en el mapa.'},
                 {id: 'ciudadComprador', etiqueta: 'Ciudad', tipo: 'texto', requerido: true, valor: c.ciudadComprador}
             ],
-            enviar: (valores) => window.Api.pedir('/api/compradores' + (editar ? '/' + c.idComprador : ''), {
-                metodo: editar ? 'PUT' : 'POST',
-                cuerpo: {
-                    nombreComprador: valores.nombreComprador,
-                    tipoComprador: valores.tipoComprador,
-                    documentoComprador: valores.documentoComprador || null,
-                    telefonoComprador: valores.telefonoComprador || null,
-                    correoComprador: valores.correoComprador || null,
-                    ciudadComprador: valores.ciudadComprador
+            enviar: async (valores) => {
+                const guardar = (sinVerificar) => window.Api.pedir('/api/compradores'
+                    + (editar ? '/' + c.idComprador : ''), {
+                    metodo: editar ? 'PUT' : 'POST',
+                    cuerpo: {
+                        nombreComprador: valores.nombreComprador,
+                        tipoComprador: valores.tipoComprador,
+                        documentoComprador: valores.documentoComprador || null,
+                        telefonoComprador: valores.telefonoComprador || null,
+                        correoComprador: valores.correoComprador || null,
+                        ciudadComprador: valores.ciudadComprador,
+                        sinVerificar
+                    }
+                });
+                try {
+                    return await guardar(false);
+                } catch (error) {
+                    // 422: el padrón no tiene ese documento. Puede ser un error al escribirlo.
+                    if (error.estado === 422 && window.confirm(error.message + '. ¿Guardarlo sin verificar?')) {
+                        return guardar(true);
+                    }
+                    throw error;
                 }
-            })
+            }
         });
         if (creado) {
             window.Ui.aviso(editar ? 'Datos del comprador guardados' : 'Comprador registrado');

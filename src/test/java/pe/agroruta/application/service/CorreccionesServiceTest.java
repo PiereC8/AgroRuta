@@ -66,7 +66,7 @@ class CorreccionesServiceTest {
     void preparar() {
         var admin = new AdministrarDestinosService(destinos, destinos, destinos);
         admin.registrarDestino("Mercado Lima", "Lima", false);
-        new AdministrarCompradoresService(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
+        Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
         var transportes = new AdministrarTransporteService(transporte);
         transportes.registrarTransportista("Transportes Andinos", null);
@@ -211,7 +211,7 @@ class CorreccionesServiceTest {
 
     @Test
     void al_comprador_se_le_puede_agregar_el_ruc_y_conserva_su_id() {
-        var servicio = new AdministrarCompradoresService(compradores);
+        var servicio = Falsos.compradores(compradores);
 
         var editado = servicio.actualizar(1L, "Mercado Central SAC", TipoComprador.EMPRESA, "20123456789",
                 "952 000 111", "Lima");
@@ -223,7 +223,7 @@ class CorreccionesServiceTest {
 
     @Test
     void no_se_repite_el_documento_de_otro_comprador_pero_si_se_conserva_el_propio() {
-        var servicio = new AdministrarCompradoresService(compradores);
+        var servicio = Falsos.compradores(compradores);
         servicio.registrar("Otra Empresa", TipoComprador.EMPRESA, "20999999999", null, "Tacna");
         servicio.actualizar(1L, "Mercado Central", TipoComprador.MERCADO, "20123456789", null, "Lima");
 
