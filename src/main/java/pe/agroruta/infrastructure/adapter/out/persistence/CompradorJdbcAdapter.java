@@ -16,7 +16,8 @@ import pe.agroruta.domain.port.out.CompradorRepositoryPort;
 public class CompradorJdbcAdapter implements CompradorRepositoryPort {
 
     private static final String COLUMNAS = "id_comprador, nombre_comprador, tipo_comprador, documento_comprador, "
-            + "telefono_comprador, ciudad_comprador, correo_comprador, comprador_activo, documento_verificado_en";
+            + "telefono_comprador, ciudad_comprador, correo_comprador, comprador_activo, "
+            + "documento_verificado_en, autorizacion_datos_en";
 
     private static final RowMapper<Comprador> FILA = (rs, fila) -> new Comprador(
             rs.getLong("id_comprador"),
@@ -27,7 +28,8 @@ public class CompradorJdbcAdapter implements CompradorRepositoryPort {
             rs.getString("ciudad_comprador"),
             rs.getString("correo_comprador"),
             rs.getBoolean("comprador_activo"),
-            Sql.instante(rs.getTimestamp("documento_verificado_en")));
+            Sql.instante(rs.getTimestamp("documento_verificado_en")),
+            Sql.instante(rs.getTimestamp("autorizacion_datos_en")));
 
     private final JdbcTemplate jdbc;
 
@@ -46,10 +48,11 @@ public class CompradorJdbcAdapter implements CompradorRepositoryPort {
     public Comprador guardar(Comprador comprador) {
         long id = Sql.insertar(jdbc, "INSERT INTO comprador (nombre_comprador, tipo_comprador, documento_comprador, "
                         + "telefono_comprador, ciudad_comprador, correo_comprador, comprador_activo, "
-                        + "documento_verificado_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "documento_verificado_en, autorizacion_datos_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 comprador.nombreComprador(), comprador.tipoComprador().name(), comprador.documentoComprador(),
                 comprador.telefonoComprador(), comprador.ciudadComprador(), comprador.correoComprador(),
-                comprador.compradorActivo(), Sql.marca(comprador.documentoVerificadoEn()));
+                comprador.compradorActivo(), Sql.marca(comprador.documentoVerificadoEn()),
+                Sql.marca(comprador.autorizacionDatosEn()));
         return comprador.conId(id);
     }
 
@@ -57,10 +60,11 @@ public class CompradorJdbcAdapter implements CompradorRepositoryPort {
     public void actualizar(Comprador comprador) {
         jdbc.update("UPDATE comprador SET nombre_comprador = ?, tipo_comprador = ?, documento_comprador = ?, "
                         + "telefono_comprador = ?, ciudad_comprador = ?, correo_comprador = ?, "
-                        + "documento_verificado_en = ? WHERE id_comprador = ?",
+                        + "documento_verificado_en = ?, autorizacion_datos_en = ? WHERE id_comprador = ?",
                 comprador.nombreComprador(), comprador.tipoComprador().name(), comprador.documentoComprador(),
                 comprador.telefonoComprador(), comprador.ciudadComprador(), comprador.correoComprador(),
-                Sql.marca(comprador.documentoVerificadoEn()), comprador.idComprador());
+                Sql.marca(comprador.documentoVerificadoEn()), Sql.marca(comprador.autorizacionDatosEn()),
+                comprador.idComprador());
     }
 
     @Override

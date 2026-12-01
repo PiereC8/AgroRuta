@@ -222,6 +222,9 @@ window.Ui = (function () {
     }
 
     function valorDe(campo, entrada) {
+        if (campo.tipo === 'casilla') {
+            return entrada.checked;
+        }
         const texto = entrada.value.trim();
         if (campo.tipo === 'numero') {
             return texto === '' ? null : Number(texto.replace(',', '.'));
@@ -269,7 +272,8 @@ window.Ui = (function () {
             for (const campo of config.campos || []) {
                 const caja2 = el('div', 'campo');
                 const idEntrada = 'campo-' + campo.id;
-                const etiquetaCampo = el('label', 'campo__etiqueta', campo.etiqueta + (campo.requerido ? '' : ' (opcional)'));
+                const etiquetaCampo = el('label', 'campo__etiqueta', campo.etiqueta
+                    + (campo.requerido || campo.tipo === 'casilla' ? '' : ' (opcional)'));
                 etiquetaCampo.htmlFor = idEntrada;
                 let entrada;
                 if (campo.tipo === 'select') {
@@ -282,6 +286,10 @@ window.Ui = (function () {
                         o.value = String(opcion.valor);
                         entrada.appendChild(o);
                     }
+                } else if (campo.tipo === 'casilla') {
+                    entrada = el('input');
+                    entrada.type = 'checkbox';
+                    caja2.classList.add('campo--casilla');
                 } else {
                     entrada = el('input', 'campo__entrada');
                     entrada.type = campo.tipo === 'fecha' ? 'date' : campo.tipo === 'telefono' ? 'tel'
@@ -298,7 +306,9 @@ window.Ui = (function () {
                     }
                 }
                 entrada.id = idEntrada;
-                if (campo.valor !== undefined && campo.valor !== null) {
+                if (campo.tipo === 'casilla') {
+                    entrada.checked = Boolean(campo.valor);
+                } else if (campo.valor !== undefined && campo.valor !== null) {
                     entrada.value = String(campo.valor);
                 }
                 const describe = [];

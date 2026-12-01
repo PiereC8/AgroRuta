@@ -32,9 +32,13 @@
         if (mal) {
             return mal;
         }
+        // El RUC de una empresa (empieza en 20) es público; el DNI y el RUC de una persona piden su autorización.
+        if (!/^20\d{9}$/.test(documento) && !entradas.get('autorizado').entrada.checked) {
+            return 'Marca primero que la persona autorizó usar sus datos.';
+        }
         const origen = documento.length === 11 ? 'SUNAT' : 'RENIEC';
         const r = await window.Api.pedir('/api/compradores/consultar-documento',
-            {metodo: 'POST', cuerpo: {documento}});
+            {metodo: 'POST', cuerpo: {documento, autorizado: entradas.get('autorizado').entrada.checked}});
         if (r.estado === 'DESACTIVADO') {
             return 'La consulta a RENIEC y SUNAT no está conectada: escribe los datos a mano.';
         }
@@ -75,6 +79,11 @@
                     accion: {texto: 'Buscar en RENIEC o SUNAT', alPulsar: buscarDocumento},
                     ayuda: 'DNI (8 dígitos) o RUC (11 dígitos). Con RUC se emite factura; sin documento, boleta. '
                         + 'Para cobrar S/ 700 o más hace falta el documento.'},
+                {id: 'autorizado', etiqueta: 'La persona autorizó consultar sus datos', tipo: 'casilla',
+                    valor: c.autorizado,
+                    ayuda: 'Pídeselo antes de consultar un DNI o el RUC de una persona (Ley 29733). Solo se usa para '
+                        + 'comprobar su nombre al venderle. Para el RUC de una empresa no hace falta. Sin marcarla, '
+                        + 'se guarda sin verificar.'},
                 {id: 'telefonoComprador', etiqueta: 'Teléfono', tipo: 'telefono', validar: telefonoValido,
                     valor: c.telefonoComprador},
                 // RF-07 / RFF-04: correo opcional; si se llena, al despachar le llega su enlace (RF-14).
@@ -93,6 +102,7 @@
                         telefonoComprador: valores.telefonoComprador || null,
                         correoComprador: valores.correoComprador || null,
                         ciudadComprador: valores.ciudadComprador,
+                        autorizado: valores.autorizado,
                         sinVerificar
                     }
                 });

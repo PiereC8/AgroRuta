@@ -1055,6 +1055,35 @@ a {
     white-space: normal;
 }
 
+/* ---------- Casilla de un formulario: la marca a la izquierda de su texto ---------- */
+
+.campo--casilla {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    align-items: start;
+}
+
+.campo--casilla input {
+    grid-row: 1;
+    grid-column: 1;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--verde);
+}
+
+.campo--casilla .campo__etiqueta {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0;
+}
+
+.campo--casilla .campo__ayuda,
+.campo--casilla .campo__error {
+    grid-column: 2;
+}
+
 /* ---------- Clima en la ruta ---------- */
 
 .clima > * + * {

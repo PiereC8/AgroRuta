@@ -3,20 +3,20 @@ package pe.agroruta.domain.port.in;
 import java.util.List;
 
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.PermisoVerificacion;
 import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.TipoComprador;
 
 public interface AdministrarCompradoresUseCase {
 
-    /** sinVerificar: guardar aunque RENIEC o SUNAT no tengan el documento. */
     Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
                         String telefonoComprador, String ciudadComprador, String correoComprador,
-                        boolean sinVerificar);
+                        PermisoVerificacion permiso);
 
     default Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
                                 String telefonoComprador, String ciudadComprador, String correoComprador) {
         return registrar(nombreComprador, tipoComprador, documentoComprador, telefonoComprador, ciudadComprador,
-                correoComprador, false);
+                correoComprador, PermisoVerificacion.NINGUNO);
     }
 
     default Comprador registrar(String nombreComprador, TipoComprador tipoComprador, String documentoComprador,
@@ -27,13 +27,13 @@ public interface AdministrarCompradoresUseCase {
     /** Corrige los datos de un comprador (por ejemplo, agregarle el DNI o RUC para poder cobrarle). */
     Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                          String documentoComprador, String telefonoComprador, String ciudadComprador,
-                         String correoComprador, boolean sinVerificar);
+                         String correoComprador, PermisoVerificacion permiso);
 
     default Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                                  String documentoComprador, String telefonoComprador, String ciudadComprador,
                                  String correoComprador) {
         return actualizar(idComprador, nombreComprador, tipoComprador, documentoComprador, telefonoComprador,
-                ciudadComprador, correoComprador, false);
+                ciudadComprador, correoComprador, PermisoVerificacion.NINGUNO);
     }
 
     default Comprador actualizar(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
@@ -43,7 +43,7 @@ public interface AdministrarCompradoresUseCase {
     }
 
     /** Lo que dice el padrón, para llenar el formulario antes de guardar. */
-    ResultadoDocumento consultarDocumento(String documento);
+    ResultadoDocumento consultarDocumento(String documento, boolean autorizado);
 
     List<Comprador> listar();
 }

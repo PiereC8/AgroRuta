@@ -16,6 +16,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.PermisoVerificacion;
 import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.TipoComprador;
 import pe.agroruta.domain.port.in.AdministrarCompradoresUseCase;
@@ -36,13 +37,13 @@ public class CompradorController {
     public CompradorRespuesta registrar(@Valid @RequestBody CompradorSolicitud solicitud) {
         return CompradorRespuesta.de(compradores.registrar(solicitud.nombreComprador(), solicitud.tipoComprador(),
                 solicitud.documentoComprador(), solicitud.telefonoComprador(), solicitud.ciudadComprador(),
-                solicitud.correoComprador(), solicitud.sinVerificar()));
+                solicitud.correoComprador(), solicitud.permiso()));
     }
 
     /** Lo que dicen RENIEC o SUNAT. Por POST para que el número no quede en las direcciones. */
     @PostMapping("/consultar-documento")
     public ResultadoDocumento consultarDocumento(@Valid @RequestBody DocumentoSolicitud solicitud) {
-        return compradores.consultarDocumento(solicitud.documento());
+        return compradores.consultarDocumento(solicitud.documento(), solicitud.autorizado());
     }
 
     @PutMapping("/{idComprador}")
@@ -50,7 +51,7 @@ public class CompradorController {
                                          @Valid @RequestBody CompradorSolicitud solicitud) {
         return CompradorRespuesta.de(compradores.actualizar(idComprador, solicitud.nombreComprador(),
                 solicitud.tipoComprador(), solicitud.documentoComprador(), solicitud.telefonoComprador(),
-                solicitud.ciudadComprador(), solicitud.correoComprador(), solicitud.sinVerificar()));
+                solicitud.ciudadComprador(), solicitud.correoComprador(), solicitud.permiso()));
     }
 
     @GetMapping
@@ -61,20 +62,23 @@ public class CompradorController {
     public record CompradorSolicitud(@NotBlank String nombreComprador, @NotNull TipoComprador tipoComprador,
                                      String documentoComprador, String telefonoComprador,
                                      @NotBlank String ciudadComprador, String correoComprador,
-                                     boolean sinVerificar) {
+                                     boolean sinVerificar, boolean autorizado) {
+        PermisoVerificacion permiso() {
+            return new PermisoVerificacion(autorizado, sinVerificar);
+        }
     }
 
-    public record DocumentoSolicitud(@NotBlank String documento) {
+    public record DocumentoSolicitud(@NotBlank String documento, boolean autorizado) {
     }
 
     public record CompradorRespuesta(Long idComprador, String nombreComprador, TipoComprador tipoComprador,
                                      String documentoComprador, String telefonoComprador, String ciudadComprador,
-                                     String correoComprador, boolean verificado) {
+                                     String correoComprador, boolean verificado, boolean autorizado) {
         static CompradorRespuesta de(Comprador comprador) {
             return new CompradorRespuesta(comprador.idComprador(), comprador.nombreComprador(),
                     comprador.tipoComprador(), comprador.documentoComprador(), comprador.telefonoComprador(),
                     comprador.ciudadComprador(), comprador.correoComprador(),
-                    comprador.documentoVerificadoEn() != null);
+                    comprador.documentoVerificadoEn() != null, comprador.autorizacionDatosEn() != null);
         }
     }
 }
