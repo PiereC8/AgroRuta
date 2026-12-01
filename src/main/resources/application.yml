@@ -43,6 +43,10 @@ agroruta:
     # osrm calcula el camino por carretera; lineal usa una línea recta y no llama a ningún servicio.
     proveedor: ${RUTAS_PROVEEDOR:osrm}
     url-base: ${RUTAS_URL_BASE:https://router.project-osrm.org}
+  consultas:
+    # Servicio agroruta-consultas (panel y reportes sobre vistas). Vacío: los responde el núcleo.
+    url-base: ${CONSULTAS_URL_BASE:}
+    clave: ${CONSULTAS_CLAVE:}
   clima:
     # Servicio agroruta-integraciones (avisos de SENAMHI). Vacío: el clima queda apagado.
     url-base: ${CLIMA_URL_BASE:}
