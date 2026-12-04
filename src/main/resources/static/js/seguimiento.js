@@ -41,10 +41,8 @@
 
     function crearMapa() {
         vista.mapa = L.map('mapa', {zoomControl: true}).setView([-12.05, -77.04], 6);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution: '&copy; Colaboradores de OpenStreetMap'
-        }).addTo(vista.mapa);
+        window.MapaPeru.capaBase(vista.mapa, {maxZoom: 19, attribution: '&copy; Colaboradores de OpenStreetMap'});
+        window.MapaPeru.limitar(vista.mapa);
         vista.trazo = L.polyline([], {color: '#2f7d32', weight: 4, opacity: 0.8}).addTo(vista.mapa);
         vista.capa = new window.RutaSimulada.Capa(vista.mapa);
         // Si el contenedor cambia de tamaño (pestaña en segundo plano, girar el celular), el mapa se reajusta.

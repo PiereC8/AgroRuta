@@ -89,7 +89,12 @@ window.Api = (function () {
         }
         const datos = await respuesta.json().catch(() => null);
         if (!respuesta.ok) {
-            const error = new Error((datos && datos.error) || 'No se pudo completar la acción. Inténtalo de nuevo.');
+            // Solo se muestra el texto si es nuestro (una cadena). Vercel, cuando el servidor no contesta a tiempo,
+            // responde 502/504 con un objeto en «error»: mostrarlo tal cual salía «[object Object]».
+            const propio = datos && typeof datos.error === 'string' ? datos.error : null;
+            const error = new Error(propio || ([502, 503, 504].includes(respuesta.status)
+                ? 'El servidor está despertando o no responde. Espera unos segundos e inténtalo de nuevo.'
+                : 'No se pudo completar la acción. Inténtalo de nuevo.'));
             error.estado = respuesta.status;
             throw error;
         }

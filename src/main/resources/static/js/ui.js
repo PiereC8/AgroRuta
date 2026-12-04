@@ -649,6 +649,13 @@ window.Ui = (function () {
         contenedor.replaceChildren(caja, cuenta);
         return {
             valores: () => Object.fromEntries(Object.entries(controles).map(([id, c]) => [id, c.value])),
+            /** Deja solo este filtro puesto (por ejemplo, al pulsar una tarjeta de resumen). */
+            fijar(id, valor) {
+                for (const [clave, control] of Object.entries(controles)) {
+                    control.value = clave === id ? valor : '';
+                }
+                alCambiar();
+            },
             opciones(id, pares) {
                 const control = controles[id];
                 const actual = control.value;

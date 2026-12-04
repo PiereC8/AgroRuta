@@ -22,6 +22,68 @@
         aviso.classList.add('aviso--atencion');
     }
 
+    // ---------- Despertar el servidor ----------
+    // Render duerme el servidor tras 15 minutos sin uso y tarda hasta un minuto en despertar; Vercel no espera tanto.
+    // Si el inicio de sesión salía en ese momento, Vercel cortaba (error en pantalla) pero el servidor lo recibía igual
+    // y mandaba un código; al volver a pulsar «Entrar» llegaba un segundo código. Por eso primero se despierta el
+    // servidor (empieza apenas se abre la página) y solo cuando responde se mandan el usuario y la clave.
+    const ESPERA_MAXIMA_MS = 180000;
+    let despertando = null;
+
+    function despertar() {
+        if (!despertando) {
+            despertando = (async () => {
+                const limite = Date.now() + ESPERA_MAXIMA_MS;
+                while (Date.now() < limite) {
+                    try {
+                        const r = await fetch('/api/publico/despierto', {cache: 'no-store'});
+                        if (r.ok) {
+                            return true;
+                        }
+                    } catch (e) {
+                        // Sin respuesta todavía: se vuelve a intentar.
+                    }
+                    await new Promise((listo) => setTimeout(listo, 4000));
+                }
+                return false;
+            })().then((listo) => {
+                if (!listo) {
+                    despertando = null;
+                }
+                return listo;
+            });
+        }
+        return despertando;
+    }
+
+    /** Espera a que el servidor responda; si tarda, lo dice en pantalla con los segundos que van. */
+    async function esperarServidor() {
+        const pronto = await Promise.race([despertar(), new Promise((r) => setTimeout(() => r(null), 1200))]);
+        if (pronto !== null) {
+            return pronto;
+        }
+        const inicio = Date.now();
+        const aviso = $('aviso');
+        const pintar = () => {
+            aviso.textContent = 'Despertando el servidor… ' + Math.round((Date.now() - inicio) / 1000) + ' s. '
+                + 'Si nadie lo usó en un rato tarda hasta un minuto. No cierres la página: entrarás solo.';
+        };
+        aviso.classList.remove('oculto', 'aviso--error');
+        aviso.classList.add('aviso--atencion');
+        pintar();
+        $('entrar').textContent = 'Despertando el servidor…';
+        const reloj = setInterval(pintar, 1000);
+        try {
+            return await despertar();
+        } finally {
+            clearInterval(reloj);
+            ocultarAviso();
+            $('entrar').textContent = 'Entrando…';
+        }
+    }
+
+    despertar();
+
     function marcarError(campo, mensaje) {
         const caja = $('campo-' + campo.id);
         const entrada = $(campo.id);
@@ -66,6 +128,10 @@
         }
         ocupado(true);
         try {
+            if (!await esperarServidor()) {
+                mostrarAviso('El servidor no respondió en 3 minutos. Revisa tu internet e inténtalo de nuevo.');
+                return;
+            }
             const respuesta = await window.Api.pedir('/api/auth/login', {
                 metodo: 'POST',
                 sinRedireccion: true,

@@ -1090,6 +1090,80 @@ a {
     margin-top: 8px;
 }
 
+/* Mismo aspecto que la página del clima: veredicto arriba y una tarjeta por aviso. El nivel se lee por símbolo,
+   número y nombre; el color (los oficiales de SENAMHI) solo acompaña. */
+.clima-veredicto {
+    padding: 12px 16px;
+    border: 1.5px solid var(--borde);
+    border-left-width: 8px;
+    border-radius: var(--radio-chico);
+    font-weight: 700;
+}
+
+.clima-veredicto--libre {
+    border-color: var(--verde);
+    background: var(--verde-claro);
+}
+
+.clima-veredicto--cuidado {
+    border-color: var(--amarillo);
+    background: var(--amarillo-claro);
+}
+
+.clima-veredicto--peligro {
+    border-color: var(--error);
+    background: var(--error-claro);
+}
+
+.clima-aviso {
+    --nivel: var(--borde);
+    padding: 12px 14px;
+    border: 1px solid var(--borde);
+    border-left: 6px solid var(--nivel);
+    border-radius: var(--radio-chico);
+    background: var(--tarjeta);
+    font-size: 0.9375rem;
+}
+
+.clima-aviso--2 { --nivel: #E0C800; }
+.clima-aviso--3 { --nivel: #E8850C; }
+.clima-aviso--4 { --nivel: #B30000; }
+
+.clima-aviso strong {
+    display: block;
+    line-height: 1.35;
+}
+
+.clima-aviso__nivel {
+    display: inline-block;
+    margin-bottom: 4px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--nivel) 18%, #FFFFFF);
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.clima-aviso__dato {
+    margin-top: 4px;
+    font-size: 0.875rem;
+}
+
+.clima-aviso details {
+    margin-top: 6px;
+    font-size: 0.875rem;
+}
+
+.clima-aviso summary {
+    cursor: pointer;
+    color: var(--verde);
+    font-weight: 600;
+}
+
+.clima-aviso details p {
+    margin-top: 6px;
+}
+
 /* ---------- Código QR ---------- */
 
 .codigo-qr {
@@ -1617,5 +1691,98 @@ body.con-panel {
 
     .toast {
         max-width: none;
+    }
+}
+
+/* DNI/RUC: el resultado de «Buscar en RENIEC o SUNAT» viene en varias líneas. */
+.campo__ayuda[role="status"] {
+    white-space: pre-line;
+}
+
+.constancia blockquote {
+    margin: 0.5rem 0 1rem;
+    padding-left: 0.75rem;
+    border-left: 3px solid currentColor;
+}
+
+/* Integración (2): SOAT y licencia en Transporte. */
+/* Etiqueta arriba, y debajo hasta cuándo vale y hace cuánto se revisó. */
+.vigencia {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+    min-width: 8.5rem;
+}
+
+.vigencia .etiqueta-estado {
+    margin-bottom: 2px;
+}
+
+.vigencia__fecha {
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+/* Tarjetas de resumen de Transporte: se pulsan para ver la lista filtrada. */
+.tarjeta-resumen {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+}
+
+.tarjeta-resumen:hover {
+    border-color: var(--verde);
+    transform: translateY(-2px);
+}
+
+.tarjeta-resumen .cifra {
+    margin: 8px 0 4px;
+}
+
+.tarjeta-resumen--error {
+    border-left: 6px solid var(--error);
+}
+
+.tarjeta-resumen--error .cifra {
+    color: var(--error);
+}
+
+.tarjeta-resumen--atencion {
+    border-left: 6px solid var(--amarillo);
+}
+
+.resumen-documentos {
+    margin-bottom: 20px;
+}
+
+/* En el celular, dos por fila y más compactas: son un resumen, no deben tapar la lista. */
+@media (max-width: 700px) {
+    .rejilla-cifras.resumen-documentos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .tarjeta-resumen {
+        padding: 14px;
+    }
+
+    .tarjeta-resumen .cifra {
+        margin: 4px 0 2px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tarjeta-resumen:hover {
+        transform: none;
     }
 }

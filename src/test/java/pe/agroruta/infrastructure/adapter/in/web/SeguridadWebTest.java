@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
@@ -55,6 +56,7 @@ import pe.agroruta.domain.port.in.RegistrarEntregaUseCase;
 import pe.agroruta.domain.port.in.AdministrarCompradoresUseCase;
 import pe.agroruta.domain.port.in.AdministrarDestinosUseCase;
 import pe.agroruta.domain.port.in.AdministrarTransporteUseCase;
+import pe.agroruta.domain.port.in.RevisarTransporteUseCase;
 import pe.agroruta.domain.port.in.DespacharEnvioUseCase;
 import pe.agroruta.domain.port.in.GestionarPedidosUseCase;
 import pe.agroruta.domain.port.in.AltaNegocioUseCase;
@@ -66,7 +68,7 @@ import pe.agroruta.infrastructure.adapter.out.seguridad.ServicioJwt;
 import pe.agroruta.infrastructure.config.ConfiguracionSeguridad;
 import pe.agroruta.infrastructure.config.TenantContext;
 
-@WebMvcTest(controllers = {NegocioController.class, AuthController.class, LoteController.class,
+@WebMvcTest(controllers = {NegocioController.class, AuthController.class, DespiertoController.class, LoteController.class,
         DestinoController.class, CotizacionController.class, CompradorController.class, PedidoController.class,
         TransporteController.class, EnvioController.class, LiquidacionController.class, SesionController.class})
 @Import({ConfiguracionSeguridad.class, ManejadorErrores.class, SeguridadWebTest.Reloj.class})
@@ -117,6 +119,8 @@ class SeguridadWebTest {
     pe.agroruta.domain.port.in.ConsultarSeguimientoUseCase consultarSeguimiento;
     @MockitoBean
     AdministrarTransporteUseCase administrarTransporte;
+    @MockitoBean
+    RevisarTransporteUseCase revisarTransporte;
     @MockitoBean
     DespacharEnvioUseCase despacharEnvio;
     @MockitoBean
@@ -494,5 +498,11 @@ class SeguridadWebTest {
         mvc.perform(get("/api/lotes").header("Authorization", bearer("chacra_demo", "dueno.demo", Rol.DUENO)));
 
         assertThat(TenantContext.actual()).isEmpty();
+    }
+
+    @Test
+    void despertar_el_servidor_es_publico_y_no_devuelve_datos() throws Exception {
+        mvc.perform(get("/api/publico/despierto")).andExpect(status().isNoContent())
+                .andExpect(content().string(""));
     }
 }
