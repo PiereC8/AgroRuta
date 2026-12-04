@@ -54,6 +54,9 @@ agroruta:
     url-base: ${DOCUMENTOS_URL_BASE:}
     clave: ${DOCUMENTOS_CLAVE:}
     maximo-diario: ${DOCUMENTOS_MAXIMO_DIARIO:30}
+    # SOAT y licencia: negocios (identificadores separados por coma) cuya revisión automática mensual sí corre.
+    # Vacío: ninguno; los negocios de simulación no gastan créditos y en todos queda el botón «Revisar».
+    revision-automatica: ${TRANSPORTE_REVISION_AUTOMATICA:}
   clima:
     # Servicio agroruta-integraciones (avisos de SENAMHI). Vacío: el clima queda apagado.
     url-base: ${CLIMA_URL_BASE:}

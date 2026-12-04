@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter;
 // Integración (2): lo último que se supo del SOAT de un vehículo o de la licencia de un conductor.
 // Se guarda con la fecha de la revisión: si el proveedor falla, se usa esto y se dice de cuándo es.
 // La fecha de vencimiento se compara con HOY, no con el día de la revisión: un SOAT que vence entre dos
-// revisiones semanales igual bloquea el despacho.
+// revisiones igual bloquea el despacho.
 public record VigenciaDocumento(Tipo tipo, Long idRegistro, String detalle, LocalDate vence, String estado,
                                 boolean simulado, Instant revisadoEn) {
 
@@ -18,10 +18,8 @@ public record VigenciaDocumento(Tipo tipo, Long idRegistro, String detalle, Loca
 
     public static final String NO_ENCONTRADO = "NO ENCONTRADO";
     public static final int DIAS_DE_AVISO = 15;
-    /** Por vencer o vencido: se vuelve a consultar cada semana para enterarse de la renovación. */
-    public static final Duration REPASO_CERCANO = Duration.ofDays(7);
-    /** No apareció o vino sin fecha: una vez al mes. */
-    public static final Duration REPASO_LEJANO = Duration.ofDays(30);
+    /** La revisión automática consulta cada documento como mucho una vez en este tiempo (pedido del usuario). */
+    public static final Duration REPASO = Duration.ofDays(30);
 
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -51,18 +49,15 @@ public record VigenciaDocumento(Tipo tipo, Long idRegistro, String detalle, Loca
     }
 
     /**
-     * ¿Vale la pena gastar una consulta en la revisión automática? Cada SOAT cuesta varios créditos de json.pe.
-     * Con la fecha de vencimiento guardada no hace falta repetirla: cuando se acerque, pasa sola a «por vencer»
-     * y desde ahí se consulta cada semana. El botón «Revisar» de la pantalla siempre consulta.
+     * ¿Toca gastar una consulta en la revisión automática? Cada SOAT cuesta varios créditos de json.pe, así que cada
+     * documento se consulta como mucho una vez al mes. Si está vigente y su fecha está lejos, ni eso: la fecha guardada
+     * basta y, cuando se acerque, pasa sola a «por vencer». El botón «Revisar» de la pantalla siempre consulta.
      */
     public boolean tocaRevisar(LocalDate hoy, Instant ahora) {
-        Situacion situacion = situacion(hoy);
-        if (situacion == Situacion.VIGENTE && vence != null) {
+        if (situacion(hoy) == Situacion.VIGENTE && vence != null) {
             return false;
         }
-        Duration cada = situacion == Situacion.POR_VENCER || situacion == Situacion.VENCIDO
-                ? REPASO_CERCANO : REPASO_LEJANO;
-        return !revisadoEn.isAfter(ahora.minus(cada));
+        return !revisadoEn.isAfter(ahora.minus(REPASO));
     }
 
     /** VENCIDO, ANULADO, SUSPENDIDO, CANCELADO...: cualquier estado que diga que ya no sirve. */

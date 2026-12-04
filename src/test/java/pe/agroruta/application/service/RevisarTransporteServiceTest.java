@@ -130,34 +130,38 @@ class RevisarTransporteServiceTest {
     }
 
     @Test
-    void solo_gasta_consultas_en_lo_que_esta_por_vencer_vencido_o_sin_datos() {
+    void cada_documento_se_consulta_como_mucho_una_vez_al_mes() {
         // ABC-123 vence en 6 meses, XYZ-987 en 20 días y la licencia no aparece en el padrón.
         padron.soats.put("ABC-123", new PadronTransportePort.Datos("Rimac", HOY.plusMonths(6), "VIGENTE", false));
         padron.soats.put("XYZ-987", new PadronTransportePort.Datos("Pacifico", HOY.plusDays(20), "VIGENTE", false));
         assertThat(servicio.revisarAntiguas(10)).isEqualTo(3);
         padron.consultas.clear();
 
-        // A los 8 días: XYZ-987 ya está por vencer (12 días) y se consulta; ABC-123 y la licencia no aparecida, no.
-        assertThat(elDia(8).revisarAntiguas(10)).isEqualTo(1);
-        assertThat(padron.consultas).containsExactly("SOAT XYZ-987");
-        padron.consultas.clear();
+        // A los 8 días XYZ-987 ya está por vencer, pero se revisó hace menos de un mes: no se consulta nada.
+        assertThat(elDia(8).revisarAntiguas(10)).isZero();
+        assertThat(padron.consultas).isEmpty();
 
-        // Al mes: la licencia que no apareció se vuelve a buscar; el SOAT de 6 meses sigue sin consultarse.
+        // Al mes: el SOAT por vencer y la licencia que no apareció se vuelven a consultar; el de 6 meses, no.
         assertThat(elDia(31).revisarAntiguas(10)).isEqualTo(2);
         assertThat(padron.consultas).containsExactlyInAnyOrder("SOAT XYZ-987", "LICENCIA 12345678");
     }
 
     @Test
-    void cada_situacion_tiene_su_ritmo_de_revision() {
+    void solo_lo_vigente_con_fecha_lejana_se_salta_la_revision_mensual() {
         Instant hace8 = AHORA.minusSeconds(8 * 86_400L);
         Instant hace3 = AHORA.minusSeconds(3 * 86_400L);
         java.util.function.BiFunction<LocalDate, Instant, VigenciaDocumento> soat =
                 (vence, revisado) -> new VigenciaDocumento(Tipo.SOAT, 1L, null, vence, "VIGENTE", false, revisado);
 
         assertThat(soat.apply(HOY.plusMonths(6), hace8).tocaRevisar(HOY, AHORA)).isFalse();
-        assertThat(soat.apply(HOY.plusDays(10), hace8).tocaRevisar(HOY, AHORA)).isTrue();
+        Instant hace31 = AHORA.minusSeconds(31 * 86_400L);
+        // Por vencer o vencido: como mucho una vez al mes, igual que lo demás.
+        assertThat(soat.apply(HOY.plusDays(10), hace8).tocaRevisar(HOY, AHORA)).isFalse();
         assertThat(soat.apply(HOY.plusDays(10), hace3).tocaRevisar(HOY, AHORA)).isFalse();
-        assertThat(soat.apply(HOY.minusDays(1), hace8).tocaRevisar(HOY, AHORA)).isTrue();
+        assertThat(soat.apply(HOY.plusDays(10), hace31).tocaRevisar(HOY, AHORA)).isTrue();
+        assertThat(soat.apply(HOY.minusDays(1), hace8).tocaRevisar(HOY, AHORA)).isFalse();
+        assertThat(soat.apply(HOY.minusDays(1), hace31).tocaRevisar(HOY, AHORA)).isTrue();
+        assertThat(soat.apply(HOY.plusMonths(6), hace31).tocaRevisar(HOY, AHORA)).isFalse();
         assertThat(soat.apply(null, hace8).tocaRevisar(HOY, AHORA)).isFalse();
         assertThat(soat.apply(null, AHORA.minusSeconds(31 * 86_400L)).tocaRevisar(HOY, AHORA)).isTrue();
         assertThat(VigenciaDocumento.noEncontrado(Tipo.SOAT, 1L, false, hace8).tocaRevisar(HOY, AHORA)).isFalse();
