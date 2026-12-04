@@ -23,6 +23,8 @@ public class BaseNegocioAdapter implements BaseNegocioPort {
         this.clave = clave;
     }
 
+    // SonarQube (java:S2077): un nombre de base no puede ir como parámetro «?»; el dominio ya validó el identificador.
+    @SuppressWarnings("java:S2077")
     @Override
     public void crearYMigrar(String identificadorNegocio) {
         // El identificador ya fue validado por el dominio (solo minúsculas, números y guion bajo).

@@ -66,6 +66,8 @@ public class PanelJdbcAdapter implements PanelRepositoryPort {
                 (rs, fila) -> new CobrosPendientes(new Dinero(rs.getBigDecimal(1)), rs.getInt(2)));
     }
 
+    // SonarQube (java:S2077): la columna es siempre una de las tres constantes de arriba, nunca un dato del usuario.
+    @SuppressWarnings("java:S2077")
     private BigDecimal suma(String columna, Instant desde, Instant hasta) {
         Instant inicio = desde.isBefore(PRIMER_DIA_ADMITIDO) ? PRIMER_DIA_ADMITIDO : desde;
         return jdbc.queryForObject("SELECT COALESCE(SUM(" + columna + "), 0) FROM liquidacion "

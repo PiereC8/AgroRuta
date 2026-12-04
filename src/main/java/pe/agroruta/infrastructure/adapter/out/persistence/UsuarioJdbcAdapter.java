@@ -17,6 +17,8 @@ import pe.agroruta.domain.model.Usuario;
 import pe.agroruta.domain.port.out.UsuarioRepositoryPort;
 import pe.agroruta.infrastructure.config.TenantContext;
 
+// SonarQube (java:S2077): la tabla sale de dos constantes («administrador_plataforma» o «usuario»), nunca del usuario.
+@SuppressWarnings("java:S2077")
 public class UsuarioJdbcAdapter implements UsuarioRepositoryPort {
 
     private static final String COLUMNAS = "id_usuario, nombre_usuario, hash_clave, rol_usuario, "

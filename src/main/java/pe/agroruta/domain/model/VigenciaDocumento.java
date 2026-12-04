@@ -60,9 +60,12 @@ public record VigenciaDocumento(Tipo tipo, Long idRegistro, String detalle, Loca
         return !revisadoEn.isAfter(ahora.minus(REPASO));
     }
 
+    private static final java.util.regex.Pattern ESTADO_INVALIDO =
+            java.util.regex.Pattern.compile("VENCID|ANULAD|SUSPENDID|CANCELAD|CADUC|INHABILIT|RETENID");
+
     /** VENCIDO, ANULADO, SUSPENDIDO, CANCELADO...: cualquier estado que diga que ya no sirve. */
     private boolean estadoInvalida() {
-        return estado != null && estado.matches(".*(VENCID|ANULAD|SUSPENDID|CANCELAD|CADUC|INHABILIT|RETENID).*");
+        return estado != null && ESTADO_INVALIDO.matcher(estado).find();
     }
 
     public String nombre() {

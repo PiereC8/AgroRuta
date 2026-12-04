@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 public final class Correo {
 
     public static final int LONGITUD_MAXIMA = 120;
-    private static final Pattern FORMATO = Pattern.compile("^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$");
+    private static final Pattern FORMATO = Pattern.compile("^[^@\\s,;<>]+@[^@\\s,;<>.]+(?:\\.[^@\\s,;<>.]+)+$");
 
     private Correo() {
     }

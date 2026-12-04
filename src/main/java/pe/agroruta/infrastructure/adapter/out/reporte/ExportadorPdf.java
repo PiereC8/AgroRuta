@@ -82,6 +82,20 @@ public class ExportadorPdf implements ExportadorReportePort {
     }
 
     private record Resultado(byte[] bytes, int paginas) {
+        @Override
+        public boolean equals(Object otro) {
+            return otro instanceof Resultado r && paginas == r.paginas && java.util.Arrays.equals(bytes, r.bytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * paginas + java.util.Arrays.hashCode(bytes);
+        }
+
+        @Override
+        public String toString() {
+            return "Resultado[" + bytes.length + " bytes, " + paginas + " páginas]";
+        }
     }
 
     private Resultado generar(Reporte reporte, int totalPaginas) {

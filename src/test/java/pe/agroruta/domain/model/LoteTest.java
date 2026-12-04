@@ -1,6 +1,7 @@
 package pe.agroruta.domain.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
@@ -39,8 +40,10 @@ class LoteTest {
 
     @Test
     void acepta_la_cantidad_maxima_y_el_minimo_de_un_gramo() {
-        lote("Palta", "9999999.999", HOY, "Chacra Sur");
-        lote("Palta", "0.001", HOY, "Chacra Sur");
+        assertThatCode(() -> {
+            lote("Palta", "9999999.999", HOY, "Chacra Sur");
+            lote("Palta", "0.001", HOY, "Chacra Sur");
+        }).doesNotThrowAnyException();
     }
 
     @Test

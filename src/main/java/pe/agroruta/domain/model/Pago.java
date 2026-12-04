@@ -13,7 +13,7 @@ public record Pago(Long idPago, Long idLiquidacion, Long idPedido, Dinero monto,
                    Instant fechaActualizacion) {
 
     private static final Pattern FORMATO_CLAVE = Pattern.compile("^[A-Za-z0-9_-]{8,64}$");
-    private static final Pattern FORMATO_EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern FORMATO_EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s.]+(?:\\.[^@\\s.]+)+$");
 
     public Pago {
         if (idLiquidacion == null || idPedido == null || monto == null || estadoPago == null

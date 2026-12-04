@@ -38,7 +38,7 @@ public class SunatDirectoAdapter implements ComprobantePort {
     private static final Pattern RESPUESTA = Pattern.compile(
             "<(?:\\w+:)?applicationResponse>([^<]+)</(?:\\w+:)?applicationResponse>");
     private static final Pattern CONTENIDO_CDR = Pattern.compile("<(?:\\w+:)?content>([^<]+)</(?:\\w+:)?content>");
-    private static final Pattern FALLA_CODIGO = Pattern.compile("<faultcode>[^<]*?(\\d+)</faultcode>");
+    private static final Pattern FALLA_CODIGO = Pattern.compile("<faultcode>([^<]*)</faultcode>");
     private static final Pattern FALLA_TEXTO = Pattern.compile("<faultstring>([^<]*)</faultstring>");
     private static final Pattern ESTADO_CONSULTA = Pattern.compile("<(?:\\w+:)?statusCode>(\\d+)</(?:\\w+:)?statusCode>");
     private static final Pattern CODIGO_CDR = Pattern.compile("<cbc:ResponseCode>(\\d+)</cbc:ResponseCode>");
@@ -165,7 +165,16 @@ public class SunatDirectoAdapter implements ComprobantePort {
     private static int codigoFalla(ClienteHttp.Respuesta respuesta) {
         Matcher m = FALLA_CODIGO.matcher(respuesta.cuerpo() == null ? "" : respuesta.cuerpo());
         // Sin código legible (una página de error, un 503...) se trata como «no procesado».
-        return m.find() ? Integer.parseInt(m.group(1)) : 0;
+        if (!m.find()) {
+            return 0;
+        }
+        // El código son los dígitos del final: «soap-env:Client.0306» es 306.
+        String codigo = m.group(1);
+        int inicio = codigo.length();
+        while (inicio > 0 && Character.isDigit(codigo.charAt(inicio - 1))) {
+            inicio--;
+        }
+        return inicio == codigo.length() ? 0 : Integer.parseInt(codigo.substring(inicio));
     }
 
     private static String textoFalla(ClienteHttp.Respuesta respuesta) {

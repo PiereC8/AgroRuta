@@ -35,6 +35,9 @@ public class ConfiguracionSeguridad {
     }
 
     @Bean
+    // SonarQube (java:S4502): sin CSRF a propósito. El token viaja en la cabecera Authorization, no en una cookie,
+    // así que otra página no puede hacer que el navegador lo envíe solo.
+    @SuppressWarnings("java:S4502")
     SecurityFilterChain cadenaDeSeguridad(HttpSecurity http, ServicioJwt servicioJwt,
                                           ObjectProvider<UsuarioRepositoryPort> usuarios,
                                           ObjectProvider<pe.agroruta.domain.port.out.SesionUsuarioPort> sesiones,

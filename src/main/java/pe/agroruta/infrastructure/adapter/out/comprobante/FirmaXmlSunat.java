@@ -105,7 +105,10 @@ final class FirmaXmlSunat {
             firma.sign(contexto);
 
             String valorResumen = Base64.getEncoder().encodeToString(referencia.getDigestValue());
-            var transformador = TransformerFactory.newInstance().newTransformer();
+            TransformerFactory fabricaSalida = TransformerFactory.newInstance();
+            fabricaSalida.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            fabricaSalida.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
+            var transformador = fabricaSalida.newTransformer();
             transformador.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
             StringWriter salida = new StringWriter();
             transformador.transform(new DOMSource(documento), new StreamResult(salida));

@@ -47,7 +47,7 @@ public class ComprobantePdf implements RepresentacionComprobantePort {
 
     private static final Font TITULO = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, VERDE);
     private static final Font NUMERO = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 14, Color.BLACK);
-    private static final Font EMISOR = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, Color.BLACK);
+    private static final Font FUENTE_EMISOR = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, Color.BLACK);
     private static final Font TEXTO = FontFactory.getFont(FontFactory.HELVETICA, 9, Color.BLACK);
     private static final Font TEXTO_GRIS = FontFactory.getFont(FontFactory.HELVETICA, 8, GRIS);
     private static final Font NEGRITA = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.BLACK);
@@ -95,7 +95,7 @@ public class ComprobantePdf implements RepresentacionComprobantePort {
         tabla.addCell(logo());
 
         Phrase datosEmisor = new Phrase();
-        datosEmisor.add(new Chunk(emisor.razonSocial() + "\n", EMISOR));
+        datosEmisor.add(new Chunk(emisor.razonSocial() + "\n", FUENTE_EMISOR));
         if (!emisor.nombreComercial().isBlank() && !emisor.nombreComercial().equals(emisor.razonSocial())) {
             datosEmisor.add(new Chunk(emisor.nombreComercial() + "\n", TEXTO));
         }
