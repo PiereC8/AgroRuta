@@ -39,6 +39,8 @@ agroruta:
       url-base: ${MERCADOPAGO_URL_BASE:https://api.mercadopago.com}
       llave-publica: ${MERCADOPAGO_LLAVE_PUBLICA:}
       token-acceso: ${MERCADOPAGO_TOKEN_ACCESO:}
+      # Clave secreta de Webhooks (Tus integraciones > Webhooks > Configurar notificación). Vacía: no se exige firma.
+      clave-webhook: ${MERCADOPAGO_CLAVE_WEBHOOK:}
   rutas:
     # osrm calcula el camino por carretera; lineal usa una línea recta y no llama a ningún servicio.
     proveedor: ${RUTAS_PROVEEDOR:osrm}
@@ -76,6 +78,15 @@ agroruta:
     serie-boleta: ${COMPROBANTES_SERIE_BOLETA:B001}
     serie-factura: ${COMPROBANTES_SERIE_FACTURA:F001}
     proveedor: ${COMPROBANTES_PROVEEDOR:simulado}
+    # Directo a SUNAT (COMPROBANTES_PROVEEDOR=sunat). Por defecto, el ambiente beta con su usuario de pruebas.
+    sunat:
+      url-envio: ${SUNAT_URL_ENVIO:https://e-beta.sunat.gob.pe/ol-ti-itcpfegem-beta/billService}
+      url-consulta: ${SUNAT_URL_CONSULTA:}
+      usuario: ${SUNAT_USUARIO:MODDATOS}
+      clave: ${SUNAT_CLAVE:moddatos}
+      certificado: ${SUNAT_CERTIFICADO:}
+      certificado-ruta: ${SUNAT_CERTIFICADO_RUTA:}
+      certificado-clave: ${SUNAT_CERTIFICADO_CLAVE:}
     facturaciondirecta:
       url-base: ${FACTURACIONDIRECTA_URL:https://facturaciondirecta.com/API_SUNAT}
     emisor:

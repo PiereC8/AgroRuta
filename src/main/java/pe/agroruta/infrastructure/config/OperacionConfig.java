@@ -28,8 +28,9 @@ public class OperacionConfig {
     @Bean
     DespacharEnvioUseCase despacharEnvioUseCase(PedidoRepositoryPort pedidos, LoteRepositoryPort lotes,
                                                 TransporteRepositoryPort transporte, EnvioRepositoryPort envios,
-                                                TransaccionPort transaccion, Clock reloj) {
-        return new DespacharEnvioService(pedidos, lotes, transporte, envios, transaccion, reloj);
+                                                TransaccionPort transaccion, VigenciaTransportePort vigencias,
+                                                Clock reloj) {
+        return new DespacharEnvioService(pedidos, lotes, transporte, envios, transaccion, vigencias, reloj);
     }
 
     @Bean

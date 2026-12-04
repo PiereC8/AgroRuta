@@ -2,11 +2,13 @@ package pe.agroruta.domain.model;
 
 import java.util.regex.Pattern;
 
-// RFF-04: transportista; su teléfono se usa para mandarle el enlace por WhatsApp.
+// RFF-04: transportista (el conductor); su teléfono se usa para mandarle el enlace por WhatsApp.
+// Su DNI es opcional: sirve para revisar su licencia de conducir.
 public record Transportista(Long idTransportista, String nombreTransportista, String telefonoTransportista,
-                            boolean transportistaActivo) {
+                            boolean transportistaActivo, String dniTransportista) {
 
     private static final Pattern FORMATO_TELEFONO = Pattern.compile("^[0-9+() -]{6,20}$");
+    private static final Pattern FORMATO_DNI = Pattern.compile("^\\d{8}$");
 
     public Transportista {
         if (nombreTransportista == null || nombreTransportista.strip().length() < 2
@@ -19,14 +21,28 @@ public record Transportista(Long idTransportista, String nombreTransportista, St
         if (telefonoTransportista != null && !FORMATO_TELEFONO.matcher(telefonoTransportista).matches()) {
             throw new DominioException("El teléfono solo admite números, espacios, +, paréntesis y guion (6 a 20)");
         }
+        dniTransportista = dniTransportista == null || dniTransportista.isBlank() ? null : dniTransportista.strip();
+        if (dniTransportista != null && !FORMATO_DNI.matcher(dniTransportista).matches()) {
+            throw new DominioException("El DNI del conductor tiene 8 dígitos");
+        }
+    }
+
+    public Transportista(Long idTransportista, String nombreTransportista, String telefonoTransportista,
+                         boolean transportistaActivo) {
+        this(idTransportista, nombreTransportista, telefonoTransportista, transportistaActivo, null);
     }
 
     public static Transportista nuevo(String nombreTransportista, String telefonoTransportista) {
-        return new Transportista(null, nombreTransportista, telefonoTransportista, true);
+        return nuevo(nombreTransportista, telefonoTransportista, null);
+    }
+
+    public static Transportista nuevo(String nombreTransportista, String telefonoTransportista,
+                                      String dniTransportista) {
+        return new Transportista(null, nombreTransportista, telefonoTransportista, true, dniTransportista);
     }
 
     public Transportista conId(Long nuevoIdTransportista) {
         return new Transportista(nuevoIdTransportista, nombreTransportista, telefonoTransportista,
-                transportistaActivo);
+                transportistaActivo, dniTransportista);
     }
 }

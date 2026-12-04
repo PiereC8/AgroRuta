@@ -24,6 +24,7 @@ import pe.agroruta.infrastructure.adapter.out.persistence.BaseNegocioAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CobroPedidoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CompradorJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.ComprobanteJdbcAdapter;
+import pe.agroruta.infrastructure.adapter.out.persistence.ConstanciaConsentimientoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CondicionesDestinoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CorrelativoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.DatosFiscalesJdbcAdapter;
@@ -46,6 +47,8 @@ import pe.agroruta.infrastructure.adapter.out.persistence.SeguimientoJdbcAdapter
 import pe.agroruta.infrastructure.adapter.out.persistence.SesionUsuarioJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.TransaccionSpringAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.TransporteJdbcAdapter;
+import pe.agroruta.infrastructure.adapter.out.persistence.VigenciaTransporteJdbcAdapter;
+import pe.agroruta.domain.port.out.VigenciaTransportePort;
 import pe.agroruta.infrastructure.adapter.out.persistence.UsuarioJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.VerificacionSesionJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.seguridad.CifradoAesAdapter;
@@ -120,6 +123,11 @@ public class PuertosCompartidosConfig {
     @Bean
     CompradorRepositoryPort compradorRepositoryPort(@Qualifier("negociosDataSource") DataSource negocios) {
         return new CompradorJdbcAdapter(negocios);
+    }
+
+    @Bean
+    ConstanciaConsentimientoPort constanciaConsentimientoPort(@Qualifier("negociosDataSource") DataSource negocios) {
+        return new ConstanciaConsentimientoJdbcAdapter(negocios);
     }
 
     @Bean
@@ -200,6 +208,11 @@ public class PuertosCompartidosConfig {
     @Bean
     TransporteRepositoryPort transporteRepositoryPort(@Qualifier("negociosDataSource") DataSource negocios) {
         return new TransporteJdbcAdapter(negocios);
+    }
+
+    @Bean
+    VigenciaTransportePort vigenciaTransportePort(@Qualifier("negociosDataSource") DataSource negocios) {
+        return new VigenciaTransporteJdbcAdapter(negocios);
     }
 
     @Bean

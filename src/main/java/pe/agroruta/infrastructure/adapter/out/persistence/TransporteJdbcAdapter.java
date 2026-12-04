@@ -16,7 +16,7 @@ import pe.agroruta.domain.port.out.TransporteRepositoryPort;
 public class TransporteJdbcAdapter implements TransporteRepositoryPort {
 
     private static final String COLUMNAS_TRANSPORTISTA =
-            "id_transportista, nombre_transportista, telefono_transportista, transportista_activo";
+            "id_transportista, nombre_transportista, telefono_transportista, transportista_activo, dni_transportista";
     private static final String COLUMNAS_VEHICULO =
             "id_vehiculo, id_transportista, placa_vehiculo, capacidad_kg, vehiculo_activo";
 
@@ -24,7 +24,8 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
             rs.getLong("id_transportista"),
             rs.getString("nombre_transportista"),
             rs.getString("telefono_transportista"),
-            rs.getBoolean("transportista_activo"));
+            rs.getBoolean("transportista_activo"),
+            rs.getString("dni_transportista"));
 
     private static final RowMapper<Vehiculo> FILA_VEHICULO = (rs, fila) -> new Vehiculo(
             rs.getLong("id_vehiculo"),
@@ -42,18 +43,18 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
     @Override
     public Transportista guardarTransportista(Transportista transportista) {
         long id = Sql.insertar(jdbc, "INSERT INTO transportista (nombre_transportista, telefono_transportista, "
-                        + "transportista_activo) VALUES (?, ?, ?)",
+                        + "transportista_activo, dni_transportista) VALUES (?, ?, ?, ?)",
                 transportista.nombreTransportista(), transportista.telefonoTransportista(),
-                transportista.transportistaActivo());
+                transportista.transportistaActivo(), transportista.dniTransportista());
         return transportista.conId(id);
     }
 
     @Override
     public void actualizarTransportista(Transportista transportista) {
-        jdbc.update("UPDATE transportista SET nombre_transportista = ?, telefono_transportista = ? "
-                        + "WHERE id_transportista = ?",
+        jdbc.update("UPDATE transportista SET nombre_transportista = ?, telefono_transportista = ?, "
+                        + "dni_transportista = ? WHERE id_transportista = ?",
                 transportista.nombreTransportista(), transportista.telefonoTransportista(),
-                transportista.idTransportista());
+                transportista.dniTransportista(), transportista.idTransportista());
     }
 
     @Override

@@ -14,6 +14,12 @@ import pe.agroruta.infrastructure.adapter.out.cache.DocumentoPortConMemoria;
 import pe.agroruta.infrastructure.adapter.out.cache.MemoriaConExpiracion;
 import pe.agroruta.infrastructure.adapter.out.documento.DocumentoApagado;
 import pe.agroruta.infrastructure.adapter.out.documento.DocumentoIntegracionesAdapter;
+import pe.agroruta.infrastructure.adapter.out.transporte.TransporteApagado;
+import pe.agroruta.infrastructure.adapter.out.transporte.TransporteIntegracionesAdapter;
+import pe.agroruta.application.service.RevisarTransporteService;
+import pe.agroruta.domain.port.in.RevisarTransporteUseCase;
+import pe.agroruta.domain.port.out.PadronTransportePort;
+import pe.agroruta.domain.port.out.VigenciaTransportePort;
 import pe.agroruta.infrastructure.adapter.out.http.ClienteHttp;
 
 /**
@@ -60,8 +66,10 @@ public class CatalogosConfig {
 
     @Bean
     AdministrarCompradoresUseCase administrarCompradoresUseCase(CompradorRepositoryPort compradores,
-                                                                DocumentoPort documentos, Clock reloj) {
-        return new AdministrarCompradoresService(compradores, documentos, reloj);
+                                                                DocumentoPort documentos,
+                                                                ConstanciaConsentimientoPort constancias,
+                                                                Clock reloj) {
+        return new AdministrarCompradoresService(compradores, documentos, constancias, reloj);
     }
 
     /** DNI y RUC: sin dirección configurada queda apagado y los compradores se guardan sin verificar. */
@@ -81,5 +89,23 @@ public class CatalogosConfig {
     @Bean
     AdministrarTransporteUseCase administrarTransporteUseCase(TransporteRepositoryPort transporte) {
         return new AdministrarTransporteService(transporte);
+    }
+
+    /** SOAT y licencia: mismo servicio agroruta-integraciones que DNI y RUC. Sin dirección queda apagado. */
+    @Bean
+    PadronTransportePort padronTransportePort(@Value("${agroruta.documentos.url-base:}") String urlBase,
+                                              @Value("${agroruta.documentos.clave:}") String clave) {
+        if (urlBase.isBlank()) {
+            return new TransporteApagado();
+        }
+        return new TransporteIntegracionesAdapter(new ClienteHttp(Duration.ofSeconds(2), Duration.ofSeconds(10)),
+                urlBase.strip(), clave.strip());
+    }
+
+    @Bean
+    RevisarTransporteUseCase revisarTransporteUseCase(TransporteRepositoryPort transporte,
+                                                      PadronTransportePort padron,
+                                                      VigenciaTransportePort vigencias, Clock reloj) {
+        return new RevisarTransporteService(transporte, padron, vigencias, reloj);
     }
 }

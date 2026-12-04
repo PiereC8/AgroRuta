@@ -140,7 +140,26 @@ final class Falsos {
     /** Sin consulta de documentos, como cuando no está conectada. */
     static AdministrarCompradoresService compradores(CompradorRepositoryPort repositorio) {
         return new AdministrarCompradoresService(repositorio, d -> pe.agroruta.domain.model.ResultadoDocumento
-                .de(pe.agroruta.domain.model.ResultadoDocumento.Estado.DESACTIVADO), java.time.Clock.systemUTC());
+                .de(pe.agroruta.domain.model.ResultadoDocumento.Estado.DESACTIVADO), new ConstanciasEnMemoria(),
+                java.time.Clock.systemUTC());
+    }
+
+    /** Guarda las constancias de autorización en una lista. */
+    static class ConstanciasEnMemoria implements pe.agroruta.domain.port.out.ConstanciaConsentimientoPort {
+        final List<pe.agroruta.domain.model.ConstanciaConsentimiento> constancias = new ArrayList<>();
+
+        @Override
+        public void guardar(pe.agroruta.domain.model.ConstanciaConsentimiento constancia) {
+            constancias.add(constancia);
+        }
+
+        @Override
+        public List<pe.agroruta.domain.model.ConstanciaConsentimiento> deComprador(Long idComprador) {
+            return constancias.stream().filter(c -> c.idComprador().equals(idComprador))
+                    .sorted(java.util.Comparator.comparing(
+                            pe.agroruta.domain.model.ConstanciaConsentimiento::registradaEn).reversed())
+                    .toList();
+        }
     }
 
     static class CompradoresEnMemoria implements CompradorRepositoryPort {

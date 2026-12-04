@@ -8,9 +8,20 @@ import pe.agroruta.domain.model.Vehiculo;
 
 public interface AdministrarTransporteUseCase {
 
-    Transportista registrarTransportista(String nombreTransportista, String telefonoTransportista);
+    Transportista registrarTransportista(String nombreTransportista, String telefonoTransportista,
+                                         String dniTransportista);
 
-    Transportista editarTransportista(Long idTransportista, String nombreTransportista, String telefonoTransportista);
+    Transportista editarTransportista(Long idTransportista, String nombreTransportista, String telefonoTransportista,
+                                      String dniTransportista);
+
+    default Transportista registrarTransportista(String nombreTransportista, String telefonoTransportista) {
+        return registrarTransportista(nombreTransportista, telefonoTransportista, null);
+    }
+
+    default Transportista editarTransportista(Long idTransportista, String nombreTransportista,
+                                              String telefonoTransportista) {
+        return editarTransportista(idTransportista, nombreTransportista, telefonoTransportista, null);
+    }
 
     List<Transportista> listarTransportistas();
 

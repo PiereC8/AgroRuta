@@ -19,6 +19,9 @@ import pe.agroruta.application.service.Falsos.PedidosEnMemoria;
 import pe.agroruta.application.service.Falsos.TransaccionDirecta;
 import pe.agroruta.application.service.Falsos.TransporteEnMemoria;
 import pe.agroruta.application.service.LotesServiceTest.LotesEnMemoria;
+import pe.agroruta.application.service.RevisarTransporteServiceTest.VigenciasEnMemoria;
+import pe.agroruta.domain.model.DocumentoTransporteVencidoException;
+import pe.agroruta.domain.model.VigenciaDocumento;
 import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.EstadoEnvio;
@@ -274,5 +277,23 @@ class DespachoServiceTest {
     void listar_valida_la_paginacion() {
         assertThatThrownBy(() -> despacho.listar(0, 500)).isInstanceOf(DominioException.class);
         assertThatThrownBy(() -> gestionarPedidos.listar(-1, 10)).isInstanceOf(DominioException.class);
+    }
+
+    @Test
+    void no_despacha_si_el_soat_del_vehiculo_esta_vencido_y_el_pedido_sigue_pendiente() {
+        var vigencias = new VigenciasEnMemoria();
+        vigencias.guardar(new VigenciaDocumento(VigenciaDocumento.Tipo.SOAT, 1L, "Rimac", LocalDate.of(2026, 11, 1),
+                "VENCIDO", false, Instant.parse("2026-11-02T15:00:00Z")));
+        var conRevision = new DespacharEnvioService(pedidos, lotes, transporte, envios, transaccion, vigencias, RELOJ);
+        gestionarPedidos.registrar(pedido(1L));
+
+        assertThatThrownBy(() -> conRevision.despachar(1L, 1L, "operador.demo"))
+                .isInstanceOf(DocumentoTransporteVencidoException.class)
+                .hasMessageContaining("El SOAT venció el 01/11/2026 (revisado el 02/11/2026).");
+        assertThat(pedidos.buscarPorId(1L).orElseThrow().estadoPedido()).isEqualTo(EstadoPedido.PENDIENTE);
+        // Con otro vehículo (sin revisión vencida) sí sale.
+        var otro = new AdministrarTransporteService(transporte).registrarVehiculo(1L, "DEF-456", new BigDecimal("2000"));
+        assertThat(conRevision.despachar(1L, otro.idVehiculo(), "operador.demo").estadoEnvio())
+                .isEqualTo(EstadoEnvio.PROGRAMADO);
     }
 }

@@ -59,12 +59,36 @@
         return 'Programado ' + window.Ui.fecha(e.fechaProgramada);
     }
 
+    // Integración (2): qué impide salir con este vehículo según lo último revisado (SOAT y licencia del conductor).
+    // Es solo un aviso para no tener que intentarlo: el servidor vuelve a revisarlo al despachar.
+    function vencidosDe(v) {
+        const conductor = transportistas.find((t) => t.idTransportista === v.idTransportista);
+        const vencidos = [];
+        if (v.soat && v.soat.situacion === 'VENCIDO') {
+            vencidos.push({corto: 'SOAT vencido', mensaje: v.soat.mensaje});
+        }
+        if (conductor && conductor.licencia && conductor.licencia.situacion === 'VENCIDO') {
+            vencidos.push({corto: 'licencia vencida',
+                mensaje: conductor.licencia.mensaje.replace(/^La licencia/, 'La licencia del conductor')});
+        }
+        return vencidos;
+    }
+
+    function textoVehiculo(v) {
+        const vencidos = vencidosDe(v);
+        const porVencer = v.soat && v.soat.situacion === 'POR_VENCER' ? ' · SOAT por vencer' : '';
+        return v.placaVehiculo + ' · carga ' + window.Ui.kilos(v.capacidadKg)
+            + (vencidos.length ? ' · ⚠ ' + vencidos.map((x) => x.corto).join(' y ') : porVencer);
+    }
+
     // RFF-08: elegir pedido y vehículo y despachar.
     async function despachar() {
         const libres = pedidos.filter((p) => p.estadoPedido === 'PENDIENTE');
         const ocupados = new Set(envios.filter((e) => e.estadoEnvio === 'PROGRAMADO' || e.estadoEnvio === 'EN_RUTA')
             .map((e) => e.idVehiculo));
-        const disponibles = vehiculos.filter((v) => !ocupados.has(v.idVehiculo));
+        // Primero los que pueden salir; los que tienen algo vencido, al final.
+        const disponibles = vehiculos.filter((v) => !ocupados.has(v.idVehiculo))
+            .sort((a, b) => (vencidosDe(a).length > 0) - (vencidosDe(b).length > 0));
         if (libres.length === 0) {
             return avisarFalta('No hay pedidos por despachar', 'Registra un pedido en la sección Pedidos.');
         }
@@ -80,12 +104,17 @@
                     opciones: libres.map((p) => ({valor: p.idPedido, texto: 'Pedido ' + p.idPedido + ' · '
                         + compradorDe(p.idComprador) + ' · ' + window.Ui.kilos(p.cantidadKg)}))},
                 {id: 'idVehiculo', etiqueta: 'Vehículo', tipo: 'select', requerido: true,
-                    ayuda: 'Solo aparecen los vehículos que no están en un envío.',
-                    opciones: disponibles.map((v) => ({valor: v.idVehiculo, texto: v.placaVehiculo + ' · carga '
-                        + window.Ui.kilos(v.capacidadKg)})),
+                    ayuda: 'Solo aparecen los vehículos que no están en un envío. Los marcados con ⚠ tienen el SOAT '
+                        + 'o la licencia del conductor vencidos y no pueden salir.',
+                    opciones: disponibles.map((v) => ({valor: v.idVehiculo, texto: textoVehiculo(v)})),
                     validar: (valor, todos) => {
                         const p = libres.find((x) => String(x.idPedido) === todos.idPedido);
                         const v = disponibles.find((x) => String(x.idVehiculo) === valor);
+                        const vencidos = v ? vencidosDe(v) : [];
+                        if (vencidos.length) {
+                            return 'No puede salir: ' + vencidos.map((x) => x.mensaje).join(' ')
+                                + ' Elige otro vehículo o, si ya se renovó, vuelve a revisarlo en Transporte.';
+                        }
                         return p && v && p.cantidadKg > v.capacidadKg
                             ? 'El pedido pesa ' + window.Ui.kilos(p.cantidadKg) + ' y este vehículo solo carga '
                             + window.Ui.kilos(v.capacidadKg) + '.' : null;
@@ -533,8 +562,8 @@
 
         const cerrado = window.Ui.detalle({titulo: 'Envío ' + envio.idEnvio + ' en el mapa', contenido, ancho: true});
         vista = L.map(mapa).setView([-12.05, -77.04], 6);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18,
-            attribution: '&copy; OpenStreetMap'}).addTo(vista);
+        window.MapaPeru.capaBase(vista, {maxZoom: 18, attribution: '&copy; OpenStreetMap'});
+        window.MapaPeru.limitar(vista);
         setTimeout(() => vista.invalidateSize(), 300);
         capa = new window.RutaSimulada.Capa(vista);
         await actualizar();
