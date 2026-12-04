@@ -75,6 +75,12 @@ class PagoWebTest {
         ConfiguracionPasarela configuracionPasarela() {
             return new ConfiguracionPasarela(ConfiguracionPasarela.MERCADOPAGO, "TEST-publica");
         }
+
+        /** Sin clave: estas pruebas son del webhook sin firma; la firma se prueba en WebhookFirmaTest. */
+        @Bean
+        FirmaWebhook firmaWebhook() {
+            return new FirmaWebhook("");
+        }
     }
 
     private static final Instant AHORA = Instant.parse("2026-11-06T15:00:00Z");

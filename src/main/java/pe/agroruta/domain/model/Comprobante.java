@@ -7,7 +7,18 @@ import java.time.LocalDate;
 public record Comprobante(Long idComprobante, Long idPago, TipoComprobante tipoComprobante, String serie,
                           int numero, EstadoComprobante estadoComprobante, String enlacePdf, String enlaceXml,
                           String mensajeSunat, int intentos, Instant proximoIntento, LocalDate fechaEmision,
-                          Instant fechaCreacion) {
+                          Instant fechaCreacion, String valorResumen, String xmlFirmado, String cdrXml) {
+
+    /*
+     * valorResumen: hash de la firma, se imprime en el PDF. xmlFirmado y cdrXml: lo que se envió y lo que respondió
+     * SUNAT; el emisor debe conservarlos. Al leer de la base solo se trae valorResumen (los XML son grandes).
+     */
+    public Comprobante(Long idComprobante, Long idPago, TipoComprobante tipoComprobante, String serie, int numero,
+                       EstadoComprobante estadoComprobante, String enlacePdf, String enlaceXml, String mensajeSunat,
+                       int intentos, Instant proximoIntento, LocalDate fechaEmision, Instant fechaCreacion) {
+        this(idComprobante, idPago, tipoComprobante, serie, numero, estadoComprobante, enlacePdf, enlaceXml,
+                mensajeSunat, intentos, proximoIntento, fechaEmision, fechaCreacion, null, null, null);
+    }
 
     public static final Duration ESPERA_ENTRE_INTENTOS = Duration.ofMinutes(5);
     public static final int MAXIMO_INTENTOS_AUTOMATICOS = 50;
@@ -28,7 +39,9 @@ public record Comprobante(Long idComprobante, Long idPago, TipoComprobante tipoC
         }
         return new Comprobante(idComprobante, idPago, tipoComprobante, serie, numero, resultado.estado(),
                 resultado.enlacePdf(), resultado.enlaceXml(), resultado.mensajeSunat(), intentos + 1, null,
-                fechaEmision, fechaCreacion);
+                fechaEmision, fechaCreacion,
+                resultado.valorResumen() != null ? resultado.valorResumen() : valorResumen,
+                resultado.xmlFirmado(), resultado.cdrXml());
     }
 
     public Comprobante fallido(String motivo, Instant ahora) {
@@ -43,11 +56,13 @@ public record Comprobante(Long idComprobante, Long idPago, TipoComprobante tipoC
         int nuevosIntentos = intentos + 1;
         Instant proximo = nuevosIntentos >= MAXIMO_INTENTOS_AUTOMATICOS ? null : ahora.plus(ESPERA_ENTRE_INTENTOS);
         return new Comprobante(idComprobante, idPago, tipoComprobante, serie, numero, EstadoComprobante.PENDIENTE,
-                enlacePdf, enlaceXml, mensaje, nuevosIntentos, proximo, fechaEmision, fechaCreacion);
+                enlacePdf, enlaceXml, mensaje, nuevosIntentos, proximo, fechaEmision, fechaCreacion, valorResumen,
+                null, null);
     }
 
     public Comprobante conId(Long nuevoIdComprobante) {
         return new Comprobante(nuevoIdComprobante, idPago, tipoComprobante, serie, numero, estadoComprobante,
-                enlacePdf, enlaceXml, mensajeSunat, intentos, proximoIntento, fechaEmision, fechaCreacion);
+                enlacePdf, enlaceXml, mensajeSunat, intentos, proximoIntento, fechaEmision, fechaCreacion,
+                valorResumen, xmlFirmado, cdrXml);
     }
 }

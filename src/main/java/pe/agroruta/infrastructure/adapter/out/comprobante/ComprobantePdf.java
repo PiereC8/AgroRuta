@@ -57,7 +57,10 @@ public class ComprobantePdf implements RepresentacionComprobantePort {
     private final DatosEmisor emisor;
     private final String avisoAmbiente;
 
-    /** avisoAmbiente: por qué este comprobante no tiene validez tributaria (simulado o ambiente beta). */
+    /**
+     * avisoAmbiente: por qué este comprobante no tiene validez tributaria (simulado o ambiente beta). null: es un
+     * comprobante real enviado a SUNAT y no lleva aviso.
+     */
     public ComprobantePdf(DatosEmisor emisor, String avisoAmbiente) {
         this.emisor = emisor;
         this.avisoAmbiente = avisoAmbiente;
@@ -226,20 +229,28 @@ public class ComprobantePdf implements RepresentacionComprobantePort {
         if (comprobante.mensajeSunat() != null && !comprobante.mensajeSunat().isBlank()) {
             sunat.add(new Chunk("\n" + comprobante.mensajeSunat(), TEXTO_GRIS));
         }
+        // Valor resumen: el hash de la firma digital del XML que se envió a SUNAT.
+        if (comprobante.valorResumen() != null) {
+            sunat.add(new Chunk("\nValor resumen: ", NEGRITA));
+            sunat.add(new Chunk(comprobante.valorResumen(), TEXTO));
+        }
         documento.add(sunat);
 
-        PdfPTable aviso = new PdfPTable(1);
-        aviso.setWidthPercentage(100);
-        aviso.setSpacingBefore(12);
-        PdfPCell celda = new PdfPCell(new Phrase(avisoAmbiente, AVISO));
-        celda.setBackgroundColor(AMBAR_SUAVE);
-        celda.setBorderColor(AMBAR_SUAVE);
-        celda.setPadding(8);
-        aviso.addCell(celda);
-        documento.add(aviso);
+        if (avisoAmbiente != null) {
+            PdfPTable aviso = new PdfPTable(1);
+            aviso.setWidthPercentage(100);
+            aviso.setSpacingBefore(12);
+            PdfPCell celda = new PdfPCell(new Phrase(avisoAmbiente, AVISO));
+            celda.setBackgroundColor(AMBAR_SUAVE);
+            celda.setBorderColor(AMBAR_SUAVE);
+            celda.setPadding(8);
+            aviso.addCell(celda);
+            documento.add(aviso);
+        }
 
         Paragraph pie = new Paragraph("Representación impresa de la " + nombreTipo(comprobante.tipoComprobante())
-                .toLowerCase(Locale.ROOT) + ".", TEXTO_GRIS);
+                .toLowerCase(Locale.ROOT) + ". Puede verificarse en www.sunat.gob.pe (consulta de validez del "
+                + "comprobante electrónico).", TEXTO_GRIS);
         pie.setSpacingBefore(10);
         pie.setAlignment(Element.ALIGN_CENTER);
         documento.add(pie);

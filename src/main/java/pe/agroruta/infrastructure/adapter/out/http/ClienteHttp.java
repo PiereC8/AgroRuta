@@ -28,15 +28,20 @@ public class ClienteHttp {
     }
 
     public Respuesta enviar(String metodo, String url, String cuerpoJson, String... cabeceras) {
+        return enviarCon(metodo, url, cuerpoJson, "application/json", cabeceras);
+    }
+
+    /** Igual que enviar, pero con otro tipo de contenido (por ejemplo, text/xml para los servicios SOAP de SUNAT). */
+    public Respuesta enviarCon(String metodo, String url, String cuerpo, String tipoContenido, String... cabeceras) {
         HttpRequest.Builder peticion = HttpRequest.newBuilder(URI.create(url)).timeout(tiempoLimite);
         for (int i = 0; i + 1 < cabeceras.length; i += 2) {
             peticion.header(cabeceras[i], cabeceras[i + 1]);
         }
-        if (cuerpoJson == null) {
+        if (cuerpo == null) {
             peticion.method(metodo, HttpRequest.BodyPublishers.noBody());
         } else {
-            peticion.header("Content-Type", "application/json");
-            peticion.method(metodo, HttpRequest.BodyPublishers.ofString(cuerpoJson));
+            peticion.header("Content-Type", tipoContenido);
+            peticion.method(metodo, HttpRequest.BodyPublishers.ofString(cuerpo));
         }
         try {
             HttpResponse<String> respuesta = cliente.send(peticion.build(), HttpResponse.BodyHandlers.ofString());

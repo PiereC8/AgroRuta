@@ -22,10 +22,12 @@ import pe.agroruta.infrastructure.adapter.out.comprobante.ComprobantePorNegocio;
 import pe.agroruta.infrastructure.adapter.out.comprobante.EmisorPorNegocio;
 import pe.agroruta.infrastructure.adapter.out.comprobante.ComprobanteSimulado;
 import pe.agroruta.infrastructure.adapter.out.comprobante.DatosEmisor;
+import pe.agroruta.infrastructure.adapter.out.comprobante.SunatDirectoAdapter;
 import pe.agroruta.infrastructure.adapter.out.correo.CorreoBrevoAdapter;
 import pe.agroruta.infrastructure.adapter.out.correo.CorreoSimuladoAdapter;
 import pe.agroruta.infrastructure.adapter.out.correo.CorreoSmtpAdapter;
 import pe.agroruta.infrastructure.adapter.out.http.ClienteHttp;
+import pe.agroruta.infrastructure.adapter.in.web.FirmaWebhook;
 import pe.agroruta.infrastructure.adapter.out.pago.MercadoPagoPagoAdapter;
 import pe.agroruta.infrastructure.adapter.out.pago.PasarelaSimulada;
 import pe.agroruta.infrastructure.adapter.out.resiliencia.ComprobantePortConDisyuntor;
@@ -54,6 +56,17 @@ public class ProveedoresExternosConfig {
             return new ConfiguracionPasarela(ConfiguracionPasarela.SIMULADO, null);
         }
         return new ConfiguracionPasarela(ConfiguracionPasarela.MERCADOPAGO, llavePublica);
+    }
+
+    /** Clave secreta de los webhooks de Mercado Pago (Tus integraciones > Webhooks). Vacía: no se exige firma. */
+    @Bean
+    FirmaWebhook firmaWebhook(ConfiguracionPasarela configuracion,
+                              @Value("${agroruta.pagos.mercadopago.clave-webhook:}") String claveWebhook) {
+        FirmaWebhook firma = new FirmaWebhook(claveWebhook);
+        if (ConfiguracionPasarela.MERCADOPAGO.equals(configuracion.modo()) && !firma.activa()) {
+            REGISTRO.warn("Webhook de Mercado Pago SIN firma: define MERCADOPAGO_CLAVE_WEBHOOK antes de cobrar de verdad");
+        }
+        return firma;
     }
 
     @Bean
@@ -93,29 +106,60 @@ public class ProveedoresExternosConfig {
         return new EmisorPorNegocio(datosFiscales, emisor);
     }
 
+    /** Envío directo a SUNAT (COMPROBANTES_PROVEEDOR=sunat). Las claves y el certificado salen solo del .env. */
+    @Bean
+    ConfiguracionSunat configuracionSunat(
+            @Value("${agroruta.comprobantes.sunat.url-envio}") String urlEnvio,
+            @Value("${agroruta.comprobantes.sunat.url-consulta:}") String urlConsulta,
+            @Value("${agroruta.comprobantes.sunat.usuario}") String usuario,
+            @Value("${agroruta.comprobantes.sunat.clave}") String clave,
+            @Value("${agroruta.comprobantes.sunat.certificado:}") String certificadoBase64,
+            @Value("${agroruta.comprobantes.sunat.certificado-ruta:}") String certificadoRuta,
+            @Value("${agroruta.comprobantes.sunat.certificado-clave:}") String certificadoClave) {
+        return new ConfiguracionSunat(urlEnvio, urlConsulta, usuario, clave, certificadoBase64, certificadoRuta,
+                certificadoClave);
+    }
+
     @Bean
     ComprobantePort comprobantePort(ClienteHttp http, Clock reloj, DatosEmisor emisor, EmisorPorNegocio emisores,
+                                    ConfiguracionSunat sunat,
                                     @Value("${agroruta.comprobantes.proveedor}") String proveedor,
                                     @Value("${agroruta.comprobantes.facturaciondirecta.url-base}") String urlBase,
                                     @Value("${agroruta.resiliencia.fallos-para-abrir:5}") int fallosParaAbrir,
                                     @Value("${agroruta.resiliencia.pausa-segundos:30}") int pausaSegundos) {
+        if (usaSunatDirecto(proveedor)) {
+            // El certificado se lee una sola vez al arrancar: si falta o la clave está mal, la app no arranca.
+            byte[] certificado = sunat.certificado();
+            REGISTRO.info("Comprobantes: directo a SUNAT {} ({})", sunat.esBeta() ? "BETA" : "PRODUCCIÓN",
+                    sunat.urlEnvio());
+            return new ComprobantePortConDisyuntor(new ComprobantePorNegocio(emisores,
+                    datos -> new SunatDirectoAdapter(http, sunat.urlEnvio(), sunat.urlConsulta(), datos,
+                            sunat.usuario(), sunat.clave(), certificado, sunat.certificadoClave(), reloj)),
+                    new Disyuntor("SUNAT", fallosParaAbrir, Duration.ofSeconds(pausaSegundos), reloj));
+        }
         if (usaSunatBeta(proveedor)) {
             REGISTRO.info("Comprobantes: SUNAT BETA por facturaciondirecta.com (RUC de respaldo {})", emisor.ruc());
             return new ComprobantePortConDisyuntor(new ComprobantePorNegocio(http, urlBase, emisores, reloj),
                     new Disyuntor("El proveedor de comprobantes", fallosParaAbrir, Duration.ofSeconds(pausaSegundos),
                             reloj));
         }
-        REGISTRO.warn("Comprobantes: SIMULADOR (COMPROBANTES_PROVEEDOR no es facturaciondirecta)");
+        REGISTRO.warn("Comprobantes: SIMULADOR (COMPROBANTES_PROVEEDOR no es sunat ni facturaciondirecta)");
         return new ComprobanteSimulado();
     }
 
     @Bean
-    RepresentacionComprobantePort representacionComprobantePort(EmisorPorNegocio emisores,
+    RepresentacionComprobantePort representacionComprobantePort(EmisorPorNegocio emisores, ConfiguracionSunat sunat,
             @Value("${agroruta.comprobantes.proveedor}") String proveedor) {
-        String aviso = usaSunatBeta(proveedor)
+        // En producción (directo a SUNAT) no se pone aviso: el comprobante sí tiene validez.
+        String aviso = usaSunatDirecto(proveedor) && !sunat.esBeta() ? null
+                : usaSunatBeta(proveedor) || usaSunatDirecto(proveedor)
                 ? "Emitido en el ambiente de pruebas (beta) de SUNAT: no tiene validez tributaria."
                 : "Comprobante simulado para demostración: no fue enviado a SUNAT y no tiene validez tributaria.";
         return impreso -> new ComprobantePdf(emisores.get(), aviso).pdf(impreso);
+    }
+
+    private static boolean usaSunatDirecto(String proveedor) {
+        return "sunat".equalsIgnoreCase(proveedor.trim());
     }
 
     private static boolean usaSunatBeta(String proveedor) {

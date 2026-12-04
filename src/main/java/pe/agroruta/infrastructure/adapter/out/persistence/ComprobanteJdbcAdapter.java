@@ -19,7 +19,7 @@ public class ComprobanteJdbcAdapter implements ComprobanteRepositoryPort {
 
     private static final String COLUMNAS = "id_comprobante, id_pago, tipo_comprobante, serie, numero, "
             + "estado_comprobante, enlace_pdf, enlace_xml, mensaje_sunat, intentos, proximo_intento, "
-            + "fecha_emision, fecha_creacion";
+            + "fecha_emision, fecha_creacion, valor_resumen";
 
     private static final RowMapper<Comprobante> FILA = (rs, fila) -> new Comprobante(
             rs.getLong("id_comprobante"),
@@ -34,7 +34,8 @@ public class ComprobanteJdbcAdapter implements ComprobanteRepositoryPort {
             rs.getInt("intentos"),
             Sql.instante(rs.getTimestamp("proximo_intento")),
             rs.getDate("fecha_emision").toLocalDate(),
-            Sql.instante(rs.getTimestamp("fecha_creacion")));
+            Sql.instante(rs.getTimestamp("fecha_creacion")),
+            rs.getString("valor_resumen"), null, null);
 
     private final JdbcTemplate jdbc;
 
@@ -55,10 +56,14 @@ public class ComprobanteJdbcAdapter implements ComprobanteRepositoryPort {
 
     @Override
     public void actualizar(Comprobante c) {
+        // Los XML solo se escriben cuando llegan: un reintento sin respuesta no borra los que ya se guardaron.
         jdbc.update("UPDATE comprobante SET estado_comprobante = ?, enlace_pdf = ?, enlace_xml = ?, "
-                        + "mensaje_sunat = ?, intentos = ?, proximo_intento = ? WHERE id_comprobante = ?",
+                        + "mensaje_sunat = ?, intentos = ?, proximo_intento = ?, valor_resumen = ?, "
+                        + "xml_firmado = COALESCE(?, xml_firmado), cdr_xml = COALESCE(?, cdr_xml) "
+                        + "WHERE id_comprobante = ?",
                 c.estadoComprobante().name(), c.enlacePdf(), c.enlaceXml(), recortar(c.mensajeSunat(), 500),
-                c.intentos(), Sql.marca(c.proximoIntento()), c.idComprobante());
+                c.intentos(), Sql.marca(c.proximoIntento()), c.valorResumen(), c.xmlFirmado(), c.cdrXml(),
+                c.idComprobante());
     }
 
     @Override
