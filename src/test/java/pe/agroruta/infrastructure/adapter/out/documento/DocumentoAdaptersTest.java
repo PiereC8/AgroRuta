@@ -69,6 +69,20 @@ class DocumentoAdaptersTest {
     }
 
     @Test
+    void lee_el_representante_y_los_locales_del_ruc() {
+        respuesta = "{\"encontrado\":true,\"simulado\":false,\"nombre\":\"EMPRESA SAC\",\"estado\":\"ACTIVO\","
+                + "\"condicion\":\"HABIDO\",\"ciudad\":\"TACNA\",\"representante\":{\"nombre\":\"ANA QUISPE\","
+                + "\"cargo\":\"GERENTE\"},\"locales\":[{\"tipo\":\"DEPOSITO\",\"direccion\":\"CAR. SUR KM 5\","
+                + "\"distrito\":\"LURIN\",\"provincia\":\"LIMA\",\"departamento\":\"LIMA\"},{\"tipo\":\"X\"}]}";
+
+        ResultadoDocumento r = adaptador.consultar("20131312955");
+
+        assertThat(r.representante()).isEqualTo(new ResultadoDocumento.Representante("ANA QUISPE", "GERENTE"));
+        assertThat(r.locales()).as("un local sin dirección no sirve").containsExactly(
+                new ResultadoDocumento.Local("DEPOSITO", "CAR. SUR KM 5", "LURIN", "LIMA", "LIMA"));
+    }
+
+    @Test
     void si_no_dice_que_es_real_se_toma_como_simulado() {
         respuesta = "{\"encontrado\":true,\"nombre\":\"X\"}";
         assertThat(adaptador.consultar("12345678").verifica()).isFalse();

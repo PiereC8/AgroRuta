@@ -13,25 +13,32 @@ import org.junit.jupiter.api.Test;
 
 import pe.agroruta.application.service.Falsos.CompradoresEnMemoria;
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.ConstanciaConsentimiento;
 import pe.agroruta.domain.model.DocumentoNoEncontradoException;
 import pe.agroruta.domain.model.DominioException;
+import pe.agroruta.domain.model.MedioConsentimiento;
 import pe.agroruta.domain.model.PermisoVerificacion;
-import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.ResultadoDocumento.Estado;
+import pe.agroruta.domain.model.ResultadoDocumento;
+import pe.agroruta.domain.model.RucObservadoException;
 import pe.agroruta.domain.model.TipoComprador;
 
 class CompradoresDocumentoTest {
 
-    private static final PermisoVerificacion CON_PERMISO = new PermisoVerificacion(true, false);
+    private static final PermisoVerificacion CON_PERMISO = new PermisoVerificacion(true, false,
+            MedioConsentimiento.PRESENCIAL, "ana");
+    private static final PermisoVerificacion RETIRO = new PermisoVerificacion(false, false,
+            MedioConsentimiento.MENSAJE, "ana");
     private static final Instant AHORA = Instant.parse("2026-12-01T15:00:00Z");
 
     private final CompradoresEnMemoria repositorio = new CompradoresEnMemoria();
     private final List<String> consultados = new ArrayList<>();
     private ResultadoDocumento respuesta = encontrado("ANA QUISPE MAMANI", false);
+    private final Falsos.ConstanciasEnMemoria constancias = new Falsos.ConstanciasEnMemoria();
     private final AdministrarCompradoresService servicio = new AdministrarCompradoresService(repositorio, d -> {
         consultados.add(d);
         return respuesta;
-    }, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+    }, constancias, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
 
     private static ResultadoDocumento encontrado(String nombre, boolean simulado) {
         return new ResultadoDocumento(Estado.ENCONTRADO, nombre, null, null, null, simulado);
@@ -39,7 +46,7 @@ class CompradoresDocumentoTest {
 
     private Comprador registrar(String documento, boolean sinVerificar) {
         return servicio.registrar("Anita", TipoComprador.MERCADO, documento, null, "Tacna", null,
-                new PermisoVerificacion(true, sinVerificar));
+                new PermisoVerificacion(true, sinVerificar, MedioConsentimiento.PRESENCIAL, "ana"));
     }
 
     @Test
@@ -121,7 +128,7 @@ class CompradoresDocumentoTest {
         assertThat(c.autorizacionDatosEn()).isEqualTo(AHORA);
 
         Comprador retirada = servicio.actualizar(c.idComprador(), c.nombreComprador(), TipoComprador.MERCADO,
-                "12345678", null, "Tacna", null, PermisoVerificacion.NINGUNO);
+                "12345678", null, "Tacna", null, RETIRO);
         assertThat(retirada.autorizacionDatosEn()).isNull();
 
         int antes = consultados.size();
@@ -130,6 +137,53 @@ class CompradoresDocumentoTest {
         assertThat(consultados).hasSize(antes);
         assertThat(otra.documentoVerificadoEn()).isNull();
         assertThat(otra.autorizacionDatosEn()).isNull();
+    }
+
+    @Test
+    void al_autorizar_y_al_retirar_queda_una_constancia_con_texto_medio_y_usuario() {
+        Comprador c = registrar("12345678", false);
+        // Editar sin tocar la autorización no agrega constancias.
+        servicio.actualizar(c.idComprador(), c.nombreComprador(), TipoComprador.MERCADO, "12345678", null, "Ilo",
+                null, CON_PERMISO);
+        assertThat(constancias.constancias).hasSize(1);
+        ConstanciaConsentimiento otorga = constancias.constancias.get(0);
+        assertThat(otorga.accion()).isEqualTo(ConstanciaConsentimiento.Accion.OTORGA);
+        assertThat(otorga.texto()).isEqualTo(ConstanciaConsentimiento.TEXTO_VIGENTE).contains("Ley 29733");
+        assertThat(otorga.versionTexto()).isEqualTo(ConstanciaConsentimiento.VERSION_VIGENTE);
+        assertThat(otorga.medio()).isEqualTo(MedioConsentimiento.PRESENCIAL);
+        assertThat(otorga.registradaPor()).isEqualTo("ana");
+        assertThat(otorga.registradaEn()).isEqualTo(AHORA);
+        assertThat(otorga.documento()).isEqualTo("12345678");
+
+        servicio.actualizar(c.idComprador(), c.nombreComprador(), TipoComprador.MERCADO, "12345678", null, "Ilo",
+                null, RETIRO);
+        assertThat(constancias.constancias).extracting(ConstanciaConsentimiento::accion)
+                .containsExactly(ConstanciaConsentimiento.Accion.OTORGA, ConstanciaConsentimiento.Accion.RETIRA);
+        assertThat(constancias.constancias.get(1).medio()).isEqualTo(MedioConsentimiento.MENSAJE);
+        assertThat(servicio.constancias(c.idComprador())).hasSize(2);
+    }
+
+    @Test
+    void autorizar_o_retirar_sin_decir_el_medio_no_se_acepta() {
+        assertThatThrownBy(() -> servicio.registrar("Anita", TipoComprador.MERCADO, "12345678", null, "Tacna", null,
+                new PermisoVerificacion(true, false))).isInstanceOf(DominioException.class)
+                .hasMessageContaining("cómo autorizó");
+        Comprador c = registrar("12345678", false);
+        assertThatThrownBy(() -> servicio.actualizar(c.idComprador(), c.nombreComprador(), TipoComprador.MERCADO,
+                "12345678", null, "Tacna", null, PermisoVerificacion.NINGUNO)).isInstanceOf(DominioException.class);
+        assertThat(repositorio.compradores.get(0).autorizacionDatosEn()).as("no cambió nada").isEqualTo(AHORA);
+    }
+
+    @Test
+    void un_ruc_no_activo_o_no_habido_se_avisa_antes_de_guardar() {
+        respuesta = new ResultadoDocumento(Estado.ENCONTRADO, "EMPRESA SAC", "ACTIVO", "NO HABIDO", "TACNA", false);
+        assertThatThrownBy(() -> registrar("20131312955", false)).isInstanceOf(RucObservadoException.class)
+                .hasMessageContaining("NO HABIDO");
+        assertThat(repositorio.compradores).isEmpty();
+
+        Comprador c = registrar("20131312955", true);
+        assertThat(c.nombreComprador()).isEqualTo("EMPRESA SAC");
+        assertThat(c.documentoVerificadoEn()).as("existe: sí está verificado").isEqualTo(AHORA);
     }
 
     @Test

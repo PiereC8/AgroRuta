@@ -1,5 +1,8 @@
 package pe.agroruta.infrastructure.adapter.out.documento;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,10 +48,27 @@ public class DocumentoIntegracionesAdapter implements DocumentoPort {
             String nombre = texto(r, "nombre");
             return nombre == null ? ResultadoDocumento.de(Estado.NO_DISPONIBLE)
                     : new ResultadoDocumento(Estado.ENCONTRADO, nombre, texto(r, "estado"), texto(r, "condicion"),
-                            texto(r, "ciudad"), simulado);
+                            texto(r, "ciudad"), simulado, representante(r.path("representante")),
+                            locales(r.path("locales")));
         } catch (ServicioExternoNoDisponibleException | JsonProcessingException e) {
             return ResultadoDocumento.de(Estado.NO_DISPONIBLE);
         }
+    }
+
+    private static ResultadoDocumento.Representante representante(JsonNode nodo) {
+        String nombre = texto(nodo, "nombre");
+        return nombre == null ? null : new ResultadoDocumento.Representante(nombre, texto(nodo, "cargo"));
+    }
+
+    private static List<ResultadoDocumento.Local> locales(JsonNode nodo) {
+        List<ResultadoDocumento.Local> locales = new ArrayList<>();
+        for (JsonNode l : nodo.isArray() ? nodo : List.<JsonNode>of()) {
+            if (texto(l, "direccion") != null) {
+                locales.add(new ResultadoDocumento.Local(texto(l, "tipo"), texto(l, "direccion"),
+                        texto(l, "distrito"), texto(l, "provincia"), texto(l, "departamento")));
+            }
+        }
+        return locales;
     }
 
     private static String texto(JsonNode nodo, String campo) {

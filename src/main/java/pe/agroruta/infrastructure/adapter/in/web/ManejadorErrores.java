@@ -15,6 +15,7 @@ import pe.agroruta.domain.model.CredencialesInvalidasException;
 import pe.agroruta.domain.model.DocumentoNoEncontradoException;
 import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
+import pe.agroruta.domain.model.RucObservadoException;
 import pe.agroruta.domain.model.ServicioExternoNoDisponibleException;
 
 @RestControllerAdvice
@@ -52,8 +53,8 @@ public class ManejadorErrores {
     }
 
     /** 422: la pantalla ofrece corregir el documento o guardarlo sin verificar. */
-    @ExceptionHandler(DocumentoNoEncontradoException.class)
-    ResponseEntity<Map<String, String>> documentoNoEncontrado(DocumentoNoEncontradoException e) {
+    @ExceptionHandler({DocumentoNoEncontradoException.class, RucObservadoException.class})
+    ResponseEntity<Map<String, String>> documentoNoEncontrado(DominioException e) {
         return respuesta(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
     }
 

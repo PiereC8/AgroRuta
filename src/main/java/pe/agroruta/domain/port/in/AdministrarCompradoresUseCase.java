@@ -3,6 +3,7 @@ package pe.agroruta.domain.port.in;
 import java.util.List;
 
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.ConstanciaConsentimiento;
 import pe.agroruta.domain.model.PermisoVerificacion;
 import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.TipoComprador;
@@ -44,6 +45,9 @@ public interface AdministrarCompradoresUseCase {
 
     /** Lo que dice el padrón, para llenar el formulario antes de guardar. */
     ResultadoDocumento consultarDocumento(String documento, boolean autorizado);
+
+    /** Las constancias de autorización del comprador, de la más nueva a la más vieja. */
+    List<ConstanciaConsentimiento> constancias(Long idComprador);
 
     List<Comprador> listar();
 }
