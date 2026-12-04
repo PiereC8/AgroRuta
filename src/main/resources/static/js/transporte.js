@@ -85,7 +85,13 @@
         }));
     }
 
-    async function revisar(ruta, nombre) {
+    // El SOAT tarda unos 20 s en json.pe: mientras tanto el botón dice que está consultando y no se puede repetir.
+    async function revisar(ruta, nombre, boton) {
+        const texto = boton ? boton.textContent : '';
+        if (boton) {
+            boton.disabled = true;
+            boton.textContent = 'Consultando…';
+        }
         try {
             const v = await window.Api.pedir(ruta, {metodo: 'POST'});
             window.Ui.aviso(v.mensaje + (v.simulado ? ' (dato de prueba)' : ''),
@@ -94,6 +100,11 @@
         } catch (error) {
             window.Ui.aviso('No se pudo revisar ' + nombre + ': ' + error.message
                 + ' Se mantiene lo último guardado.', 'error');
+        } finally {
+            if (boton) {
+                boton.disabled = false;
+                boton.textContent = texto;
+            }
         }
     }
 
@@ -142,7 +153,8 @@
             acciones: puedeEscribir
                 ? (t) => [window.Ui.boton('Editar', 'boton-secundario', () => registrarTransportista(t)),
                     ...(t.dniTransportista ? [window.Ui.boton('Revisar licencia', 'boton-secundario',
-                        () => revisar('/api/transportistas/' + t.idTransportista + '/revision', 'la licencia'))] : [])]
+                        (e) => revisar('/api/transportistas/' + t.idTransportista + '/revision', 'la licencia',
+                            e.currentTarget))] : [])]
                 : undefined,
             vacio: filtrando
                 ? {titulo: 'Ningún transportista coincide', texto: 'Cambia la búsqueda o pulsa «Limpiar».'}
@@ -168,7 +180,7 @@
         ], visibles, {
             acciones: puedeEscribir
                 ? (v) => [window.Ui.boton('Revisar SOAT', 'boton-secundario',
-                    () => revisar('/api/vehiculos/' + v.idVehiculo + '/revision', 'el SOAT'))]
+                    (e) => revisar('/api/vehiculos/' + v.idVehiculo + '/revision', 'el SOAT', e.currentTarget))]
                 : undefined,
             vacio: filtrando
                 ? {titulo: 'Ningún vehículo coincide', texto: 'Cambia la búsqueda o pulsa «Limpiar».'}

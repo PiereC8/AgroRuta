@@ -1,5 +1,6 @@
 package pe.agroruta.domain.model;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -17,6 +18,10 @@ public record VigenciaDocumento(Tipo tipo, Long idRegistro, String detalle, Loca
 
     public static final String NO_ENCONTRADO = "NO ENCONTRADO";
     public static final int DIAS_DE_AVISO = 15;
+    /** Por vencer o vencido: se vuelve a consultar cada semana para enterarse de la renovación. */
+    public static final Duration REPASO_CERCANO = Duration.ofDays(7);
+    /** No apareció o vino sin fecha: una vez al mes. */
+    public static final Duration REPASO_LEJANO = Duration.ofDays(30);
 
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
@@ -43,6 +48,21 @@ public record VigenciaDocumento(Tipo tipo, Long idRegistro, String detalle, Loca
             return Situacion.POR_VENCER;
         }
         return Situacion.VIGENTE;
+    }
+
+    /**
+     * ¿Vale la pena gastar una consulta en la revisión automática? Cada SOAT cuesta varios créditos de json.pe.
+     * Con la fecha de vencimiento guardada no hace falta repetirla: cuando se acerque, pasa sola a «por vencer»
+     * y desde ahí se consulta cada semana. El botón «Revisar» de la pantalla siempre consulta.
+     */
+    public boolean tocaRevisar(LocalDate hoy, Instant ahora) {
+        Situacion situacion = situacion(hoy);
+        if (situacion == Situacion.VIGENTE && vence != null) {
+            return false;
+        }
+        Duration cada = situacion == Situacion.POR_VENCER || situacion == Situacion.VENCIDO
+                ? REPASO_CERCANO : REPASO_LEJANO;
+        return !revisadoEn.isAfter(ahora.minus(cada));
     }
 
     /** VENCIDO, ANULADO, SUSPENDIDO, CANCELADO...: cualquier estado que diga que ya no sirve. */

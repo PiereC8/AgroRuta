@@ -1,8 +1,8 @@
 package pe.agroruta.application.service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
 
@@ -17,11 +17,10 @@ import pe.agroruta.domain.port.out.PadronTransportePort;
 import pe.agroruta.domain.port.out.TransporteRepositoryPort;
 import pe.agroruta.domain.port.out.VigenciaTransportePort;
 
-// Integración (2), opción C: consulta el SOAT y la licencia, guarda el resultado con su fecha y una tarea
-// los vuelve a revisar cada semana. Si el proveedor falla, se queda lo último guardado.
+// Integración (2), opción C: consulta el SOAT y la licencia y guarda el resultado con su fecha. Una tarea diaria
+// vuelve a consultar solo lo que lo necesita (VigenciaDocumento.tocaRevisar), para no gastar créditos de json.pe
+// en documentos que vencen dentro de meses. Si el proveedor falla, se queda lo último guardado.
 public class RevisarTransporteService implements RevisarTransporteUseCase {
-
-    public static final Duration CADA_CUANTO = Duration.ofDays(7);
 
     private final TransporteRepositoryPort transporte;
     private final PadronTransportePort padron;
@@ -67,7 +66,8 @@ public class RevisarTransporteService implements RevisarTransporteUseCase {
 
     @Override
     public int revisarAntiguas(int maximo) {
-        Instant limite = reloj.instant().minus(CADA_CUANTO);
+        Instant ahora = reloj.instant();
+        LocalDate hoy = LocalDate.now(reloj);
         Map<Long, VigenciaDocumento> soats = vigencias.todas(VigenciaDocumento.Tipo.SOAT);
         Map<Long, VigenciaDocumento> licencias = vigencias.todas(VigenciaDocumento.Tipo.LICENCIA);
         int revisados = 0;
@@ -76,7 +76,7 @@ public class RevisarTransporteService implements RevisarTransporteUseCase {
                 if (revisados >= maximo) {
                     return revisados;
                 }
-                if (antigua(soats.get(vehiculo.idVehiculo()), limite)) {
+                if (toca(soats.get(vehiculo.idVehiculo()), hoy, ahora)) {
                     revisarSoat(vehiculo.idVehiculo());
                     revisados++;
                 }
@@ -86,7 +86,7 @@ public class RevisarTransporteService implements RevisarTransporteUseCase {
                     return revisados;
                 }
                 if (conductor.dniTransportista() != null
-                        && antigua(licencias.get(conductor.idTransportista()), limite)) {
+                        && toca(licencias.get(conductor.idTransportista()), hoy, ahora)) {
                     revisarLicencia(conductor.idTransportista());
                     revisados++;
                 }
@@ -98,8 +98,8 @@ public class RevisarTransporteService implements RevisarTransporteUseCase {
         return revisados;
     }
 
-    private static boolean antigua(VigenciaDocumento vigencia, Instant limite) {
-        return vigencia == null || vigencia.revisadoEn().isBefore(limite);
+    private static boolean toca(VigenciaDocumento vigencia, LocalDate hoy, Instant ahora) {
+        return vigencia == null || vigencia.tocaRevisar(hoy, ahora);
     }
 
     @Override

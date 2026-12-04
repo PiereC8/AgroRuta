@@ -98,7 +98,8 @@ public class CatalogosConfig {
         if (urlBase.isBlank()) {
             return new TransporteApagado();
         }
-        return new TransporteIntegracionesAdapter(new ClienteHttp(Duration.ofSeconds(2), Duration.ofSeconds(10)),
+        // El SOAT en json.pe tarda unos 20 s; integraciones espera 30 s y aquí un poco más.
+        return new TransporteIntegracionesAdapter(new ClienteHttp(Duration.ofSeconds(5), Duration.ofSeconds(35)),
                 urlBase.strip(), clave.strip());
     }
 
