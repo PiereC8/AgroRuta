@@ -7,12 +7,44 @@ on:
 jobs:
   construir:
     runs-on: ubuntu-latest
+    env:
+      # SonarQube Cloud: el token va en Settings > Secrets; la organización y la clave del proyecto en Variables.
+      # Mientras no estén, el análisis se salta y el resto sigue igual.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Compilar y probar
-        run: ./mvnw -B verify
+      - name: Compilar, probar y medir cobertura
+        run: ./mvnw -B -Pcobertura verify
+      - name: Analizar en SonarQube Cloud
+        if: env.SONAR_TOKEN != ''
+        run: >
+          ./mvnw -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+          -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Levantar MySQL y el núcleo con Docker
+        run: docker compose up -d --build mysql nucleo
+      - name: Esperar a que el núcleo responda
+        run: |
+          for i in $(seq 1 60); do
+            codigo=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/publico/despierto || true)
+            if [ "$codigo" = "204" ]; then echo "El núcleo respondió 204"; exit 0; fi
+            sleep 5
+          done
+          docker compose logs nucleo
+          exit 1
+      - name: Apagar
+        if: always()
+        run: docker compose down -v

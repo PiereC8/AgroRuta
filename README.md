@@ -74,11 +74,23 @@ CORREO_CLAVE_APLICACION=la-contraseña-de-aplicación
 
 Si se dejan vacíos, los correos se simulan: no salen, pero quedan en el historial de la pantalla Equipo. Desde esa pantalla también se puede enviar un correo de prueba.
 
+### Con Docker
+
+No hace falta instalar Java ni MySQL, solo Docker:
+
+```
+docker compose up --build
+```
+
+Levanta MySQL y AgroRuta en `http://localhost:8080` (usuario administrador `admin`, clave `admin-local-123`), con pagos, comprobantes y DNI/RUC simulados. Con `docker compose --profile completo up --build` también se levantan integraciones (8081) y consultas (8082), que se construyen desde `../codigo/agroruta-integraciones` y `../codigo/agroruta-consultas` (se pueden cambiar con `INTEGRACIONES_DIR` y `CONSULTAS_DIR`). Es solo para desarrollo y demostración: las claves son de ejemplo.
+
 ## Pruebas
 
 ```
 ./mvnw verify
 ```
+
+GitHub Actions corre las pruebas en cada push y además levanta MySQL y AgroRuta con Docker para comprobar que el contenedor arranca. La cobertura se mide con JaCoCo (`./mvnw -Pcobertura verify`, informe en `target/site/jacoco/index.html`) y la analiza SonarQube Cloud cuando el repositorio tiene el secreto `SONAR_TOKEN` y las variables `SONAR_ORGANIZATION` y `SONAR_PROJECT_KEY`.
 
 ## Despliegue en el VPS
 

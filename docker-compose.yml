@@ -1,0 +1,76 @@
+# AgroRuta con Docker: MySQL y el núcleo; con el perfil «completo», también integraciones y consultas.
+#
+#   docker compose up --build                        -> MySQL + núcleo en http://localhost:8080
+#   docker compose --profile completo up --build     -> además integraciones (8081) y consultas (8082)
+#
+# Es para desarrollo y demostración: claves de ejemplo, comprobantes y DNI/RUC simulados. Producción no usa este
+# archivo (Vercel + Render + VPS). Cada clave se puede cambiar con un .env junto a este archivo.
+# Integraciones y consultas se construyen desde sus carpetas; por defecto, las de este equipo (D:\PROYECTITO\codigo).
+
+x-clave-servicio: &clave-servicio ${CLAVE_SERVICIO:-clave-local-de-prueba}
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_CLAVE:-agroruta-local}
+    volumes:
+      - datos-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_CLAVE:-agroruta-local}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  nucleo:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      DB_PLATAFORMA_URL: jdbc:mysql://mysql:3306/agroruta_plataforma_docker?allowPublicKeyRetrieval=true&useSSL=false
+      DB_USUARIO: root
+      DB_CLAVE: ${MYSQL_CLAVE:-agroruta-local}
+      BD_SUFIJO: _docker
+      JWT_SECRETO: ${JWT_SECRETO:-secreto-local-de-prueba-que-no-sirve-en-produccion-0123456789}
+      ADMIN_PLATAFORMA_USUARIO: ${ADMIN_PLATAFORMA_USUARIO:-admin}
+      ADMIN_PLATAFORMA_CLAVE: ${ADMIN_PLATAFORMA_CLAVE:-admin-local-123}
+      COMPROBANTES_PROVEEDOR: simulado
+      # Vacías: el núcleo funciona solo. Con el perfil «completo», poner estas en el .env:
+      #   CLIMA_URL_BASE=http://integraciones:8081  DOCUMENTOS_URL_BASE=http://integraciones:8081
+      #   CONSULTAS_URL_BASE=http://consultas:8082
+      CLIMA_URL_BASE: ${CLIMA_URL_BASE:-}
+      CLIMA_CLAVE: *clave-servicio
+      DOCUMENTOS_URL_BASE: ${DOCUMENTOS_URL_BASE:-}
+      DOCUMENTOS_CLAVE: *clave-servicio
+      CONSULTAS_URL_BASE: ${CONSULTAS_URL_BASE:-}
+      CONSULTAS_CLAVE: *clave-servicio
+
+  integraciones:
+    profiles: ["completo"]
+    build: ${INTEGRACIONES_DIR:-../codigo/agroruta-integraciones}
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      CLAVE_SERVICIO: *clave-servicio
+      DOCUMENTOS_PROVEEDOR: simulado
+
+  consultas:
+    profiles: ["completo"]
+    build: ${CONSULTAS_DIR:-../codigo/agroruta-consultas}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      CONSULTAS_CLAVE: *clave-servicio
+      CONSULTAS_BD_URL: jdbc:mysql://mysql:3306/?allowPublicKeyRetrieval=true&useSSL=false
+      CONSULTAS_BD_USUARIO: root
+      CONSULTAS_BD_CLAVE: ${MYSQL_CLAVE:-agroruta-local}
+      BD_SUFIJO: _docker
+
+volumes:
+  datos-mysql:
