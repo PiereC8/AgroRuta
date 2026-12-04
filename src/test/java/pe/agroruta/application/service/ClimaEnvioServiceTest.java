@@ -75,7 +75,7 @@ class ClimaEnvioServiceTest {
     private static ClimaRuta con(int nivel, boolean desactualizado) {
         return new ClimaRuta(ClimaRuta.Estado.CON_AVISOS, List.of(new AvisoClima(nivel,
                 nivel == 4 ? "Rojo" : nivel == 3 ? "Naranja" : "Amarillo", "Activación de quebradas", "Lluvias",
-                "Estar atentos", 12.8, LocalDate.of(2026, 12, 1), desactualizado)), true);
+                "Estar atentos", 12.8, LocalDate.of(2026, 12, 1), desactualizado, "SENAMHI vía FENIA")), true);
     }
 
     private final EnviosEnMemoria envios = new EnviosEnMemoria();
@@ -182,7 +182,9 @@ class ClimaEnvioServiceTest {
         Notificacion correo = bandeja.todas.get(0);
         assertThat(correo.tipo()).isEqualTo(TipoAviso.CLIMA_EN_RUTA);
         assertThat(correo.asunto()).isEqualTo("Aviso de clima naranja (envío 1)");
-        assertThat(correo.cuerpo()).contains("Mercado Tacna").contains("13 km").contains("SENAMHI");
+        assertThat(correo.cuerpo()).contains("Mercado Tacna").contains("13 km")
+                .contains("Fuente: SENAMHI vía FENIA.").contains("Datos: FENIA · Balexus (https://balexus.com/fenia).")
+                .doesNotContain("oficial");
 
         clima.respuesta = con(4, false);
         servicio.revisar();

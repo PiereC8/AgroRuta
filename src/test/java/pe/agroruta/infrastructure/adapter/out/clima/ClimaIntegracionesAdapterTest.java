@@ -65,7 +65,7 @@ class ClimaIntegracionesAdapterTest {
                 {"resultado":"CON_AVISOS","nivelMaximo":3,"datosCompletos":true,"cruces":[{"kmDesdeSalida":12.8,
                  "punto":{"latitud":-17.9,"longitud":-70.3},"aviso":{"id":"x","tipo":"QUEBRADAS","nivel":3,
                  "color":"Naranja","titulo":"Quebradas","descripcion":"Lluvias","emitido":"2026-11-30",
-                 "desactualizado":false}}]}""";
+                 "desactualizado":false,"fuente":"SENAMHI vía FENIA"}}]}""";
 
         ClimaRuta clima = evaluar();
 
@@ -74,7 +74,7 @@ class ClimaIntegracionesAdapterTest {
         assertThat(claveRecibida).isEqualTo("clave-de-prueba");
         assertThat(clima.estado()).isEqualTo(ClimaRuta.Estado.CON_AVISOS);
         assertThat(clima.avisos()).containsExactly(new AvisoClima(3, "Naranja", "Quebradas", "Lluvias", null, 12.8,
-                LocalDate.of(2026, 11, 30), false));
+                LocalDate.of(2026, 11, 30), false, "SENAMHI vía FENIA"));
     }
 
     @Test

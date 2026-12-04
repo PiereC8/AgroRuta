@@ -53,7 +53,7 @@ class ClimaWebTest {
 
     private static final ClimaEnvio CLIMA = new ClimaEnvio(7L, ClimaEnvio.Alcance.RUTA,
             new ClimaRuta(ClimaRuta.Estado.CON_AVISOS, List.of(new AvisoClima(3, "Naranja", "Quebradas", "Lluvias",
-                    null, 12.8, LocalDate.of(2026, 12, 1), false)), true));
+                    null, 12.8, LocalDate.of(2026, 12, 1), false, null)), true));
 
     @Autowired
     MockMvc mvc;

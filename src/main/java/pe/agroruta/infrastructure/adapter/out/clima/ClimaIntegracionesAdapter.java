@@ -63,7 +63,8 @@ public class ClimaIntegracionesAdapter implements ClimaPort {
             String emitido = texto(a, "emitido");
             avisos.add(new AvisoClima(a.path("nivel").asInt(), a.path("color").asText(), a.path("titulo").asText(),
                     texto(a, "descripcion"), texto(a, "recomendacion"), cruce.path("kmDesdeSalida").asDouble(),
-                    emitido == null ? null : LocalDate.parse(emitido), a.path("desactualizado").asBoolean()));
+                    emitido == null ? null : LocalDate.parse(emitido), a.path("desactualizado").asBoolean(),
+                    texto(a, "fuente")));
         }
         if ((estado == ClimaRuta.Estado.CON_AVISOS) == avisos.isEmpty()) {
             throw new IllegalArgumentException("El resultado no coincide con los avisos");

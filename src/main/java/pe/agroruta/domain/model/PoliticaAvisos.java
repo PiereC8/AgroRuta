@@ -109,7 +109,12 @@ public record PoliticaAvisos(BigDecimal mermaAltaPorcentaje) {
                 cuerpo.append(" Recomendación: ").append(a.recomendacion());
             }
         }
-        cuerpo.append("\n\nFuente: SENAMHI.");
+        cuerpo.append("\n\nFuente: ").append(String.join(" y ", graves.stream().map(AvisoClima::fuente)
+                .distinct().toList())).append('.');
+        if (graves.stream().anyMatch(AvisoClima::viaFenia)) {
+            cuerpo.append('\n').append(AvisoClima.ATRIBUCION_FENIA).append(" (").append(AvisoClima.ENLACE_FENIA)
+                    .append(").");
+        }
         return List.of(new Aviso("clima-envio:" + c.clima().idEnvio() + ":" + c.clima().alcance() + ":" + peor.nivel(),
                 TipoAviso.CLIMA_EN_RUTA, "Aviso de clima " + peor.color().toLowerCase(Locale.ROOT) + " (" + envio + ")",
                 cuerpo.toString()));
