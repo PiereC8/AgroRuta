@@ -81,20 +81,14 @@ public class ExportadorPdf implements ExportadorReportePort {
         return "pdf";
     }
 
-    private record Resultado(byte[] bytes, int paginas) {
-        @Override
-        public boolean equals(Object otro) {
-            return otro instanceof Resultado r && paginas == r.paginas && java.util.Arrays.equals(bytes, r.bytes);
-        }
+    /** Clase y no record: nunca se compara, y así no hace falta un equals para el arreglo. */
+    private static final class Resultado {
+        private final byte[] bytes;
+        private final int paginas;
 
-        @Override
-        public int hashCode() {
-            return 31 * paginas + java.util.Arrays.hashCode(bytes);
-        }
-
-        @Override
-        public String toString() {
-            return "Resultado[" + bytes.length + " bytes, " + paginas + " páginas]";
+        private Resultado(byte[] bytes, int paginas) {
+            this.bytes = bytes;
+            this.paginas = paginas;
         }
     }
 
