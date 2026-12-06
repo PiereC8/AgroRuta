@@ -1,0 +1,319 @@
+package pe.agroruta.infrastructure.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Set;
+
+import javax.sql.DataSource;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+
+import com.zaxxer.hikari.HikariDataSource;
+
+import pe.agroruta.domain.model.Aviso;
+import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.Coordenada;
+import pe.agroruta.domain.model.DestinoVenta;
+import pe.agroruta.domain.model.Dinero;
+import pe.agroruta.domain.model.Envio;
+import pe.agroruta.domain.model.EstadoEnvio;
+import pe.agroruta.domain.model.EstadoLote;
+import pe.agroruta.domain.model.EstadoPedido;
+import pe.agroruta.domain.model.EventoLote;
+import pe.agroruta.domain.model.Lote;
+import pe.agroruta.domain.model.MiembroEquipo;
+import pe.agroruta.domain.model.Negocio;
+import pe.agroruta.domain.model.Notificacion;
+import pe.agroruta.domain.model.Pedido;
+import pe.agroruta.domain.model.Plan;
+import pe.agroruta.domain.model.Rol;
+import pe.agroruta.domain.model.TipoAviso;
+import pe.agroruta.domain.model.TipoComprador;
+import pe.agroruta.domain.model.TipoEventoLote;
+import pe.agroruta.domain.model.Transportista;
+import pe.agroruta.domain.model.Usuario;
+import pe.agroruta.domain.model.Vehiculo;
+import pe.agroruta.infrastructure.config.NombresBd;
+import pe.agroruta.infrastructure.config.TenantContext;
+import pe.agroruta.infrastructure.config.TenantRoutingDataSource;
+
+/**
+ * Prueba los adaptadores JDBC contra un MySQL de verdad, con las mismas migraciones de Flyway que producción.
+ * Solo corre si existe PRUEBAS_MYSQL_URL (GitHub Actions levanta un MySQL para esto); en una PC sin esa variable
+ * se salta. Usa bases propias con sufijo _ci, nunca las de desarrollo ni las de producción.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@EnabledIfEnvironmentVariable(named = "PRUEBAS_MYSQL_URL", matches = ".+")
+class PersistenciaMysqlTest {
+
+    private static final String NEGOCIO = "prueba_ci";
+    private static final Instant AHORA = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+    private static final LocalDate HOY = LocalDate.of(2026, 12, 1);
+
+    private HikariDataSource plataforma;
+    private TenantRoutingDataSource negocios;
+    private JdbcTemplate plataformaJdbc;
+
+    @BeforeAll
+    void prepararBases() {
+        String url = System.getenv("PRUEBAS_MYSQL_URL");
+        String usuario = System.getenv().getOrDefault("PRUEBAS_MYSQL_USUARIO", "root");
+        String clave = System.getenv().getOrDefault("PRUEBAS_MYSQL_CLAVE", "");
+        NombresBd nombres = new NombresBd(url.replace("/?", "/agroruta_plataforma_ci?"), "agroruta_", "_ci");
+
+        plataforma = new HikariDataSource();
+        plataforma.setJdbcUrl(url.replace("/?", "/agroruta_plataforma_ci?") + "&createDatabaseIfNotExist=true");
+        plataforma.setUsername(usuario);
+        plataforma.setPassword(clave);
+        Flyway.configure().dataSource(plataforma).locations("classpath:db/migration/plataforma").load().migrate();
+        plataformaJdbc = new JdbcTemplate(plataforma);
+
+        negocios = new TenantRoutingDataSource(identificador -> {
+            HikariDataSource pool = new HikariDataSource();
+            pool.setJdbcUrl(nombres.urlDeIdentificador(identificador));
+            pool.setUsername(usuario);
+            pool.setPassword(clave);
+            pool.setMaximumPoolSize(3);
+            return pool;
+        });
+        negocios.afterPropertiesSet();
+
+        new BaseNegocioAdapter(plataformaJdbc, nombres, usuario, clave).crearYMigrar(NEGOCIO);
+        NegocioJdbcAdapter registro = new NegocioJdbcAdapter(plataformaJdbc);
+        if (!registro.existePorIdentificador(NEGOCIO)) {
+            registro.guardar(Negocio.nuevo(NEGOCIO, "Negocio de prueba", Plan.CHACRA));
+        }
+    }
+
+    @AfterAll
+    void cerrar() throws Exception {
+        negocios.destroy();
+        plataforma.close();
+    }
+
+    @BeforeEach
+    void entrarAlNegocio() {
+        TenantContext.fijar(NEGOCIO);
+    }
+
+    @AfterEach
+    void salirDelNegocio() {
+        TenantContext.limpiar();
+    }
+
+    /** Números distintos en cada llamada, con la cantidad exacta de cifras (DNI, RUC y placas tienen formato). */
+    private static String cifras(int cantidad) {
+        long limite = (long) Math.pow(10, cantidad);
+        return String.format("%0" + cantidad + "d", Math.floorMod(System.nanoTime(), limite));
+    }
+
+    private DataSource bd() {
+        return negocios;
+    }
+
+    private Lote nuevoLote(LoteJdbcAdapter lotes, String producto) {
+        Lote lote = Lote.nuevo(producto, new BigDecimal("1200.500"), HOY, "Chacra Sur", "dueno", AHORA, HOY);
+        return lotes.guardarNuevo(lote, new EventoLote(TipoEventoLote.REGISTRO, "Registro", "dueno", AHORA));
+    }
+
+    private Pedido nuevoPedido(Lote lote, Long idComprador, Long idDestino) {
+        return new PedidoJdbcAdapter(bd()).guardarNuevo(
+                Pedido.nuevo(idComprador, lote, idDestino, Dinero.de("2.50"), "dueno", AHORA));
+    }
+
+    private Comprador nuevoComprador(String documento) {
+        return new CompradorJdbcAdapter(bd()).guardar(
+                Comprador.nuevo("Mercado Grau", TipoComprador.MERCADO, documento, "952000111", "Tacna"));
+    }
+
+    private DestinoVenta nuevoDestino(String nombre) {
+        return new DestinoJdbcAdapter(bd()).guardar(DestinoVenta.nuevo(nombre, "Tacna", true));
+    }
+
+    @Test
+    void el_negocio_queda_registrado_en_la_plataforma() {
+        NegocioJdbcAdapter registro = new NegocioJdbcAdapter(plataformaJdbc);
+
+        assertThat(registro.existePorIdentificador(NEGOCIO)).isTrue();
+        assertThat(registro.buscarActivoPorIdentificador(NEGOCIO)).isPresent();
+        assertThat(registro.listarActivos()).extracting(Negocio::identificadorNegocio).contains(NEGOCIO);
+    }
+
+    @Test
+    void guarda_un_lote_con_su_historial_y_cambia_de_estado() {
+        LoteJdbcAdapter lotes = new LoteJdbcAdapter(bd(), new DataSourceTransactionManager(bd()));
+
+        Lote guardado = nuevoLote(lotes, "Palta");
+        lotes.actualizarEstado(guardado.idLote(), EstadoLote.RESERVADO,
+                new EventoLote(TipoEventoLote.RESERVA, "Reservado", "dueno", AHORA));
+
+        Lote leido = lotes.buscarPorId(guardado.idLote()).orElseThrow();
+        assertThat(leido.productoLote()).isEqualTo("Palta");
+        assertThat(leido.cantidadKg()).isEqualByComparingTo("1200.5");
+        assertThat(leido.estadoLote()).isEqualTo(EstadoLote.RESERVADO);
+        assertThat(lotes.buscarParaActualizar(guardado.idLote())).isPresent();
+        assertThat(lotes.historial(guardado.idLote())).extracting(EventoLote::tipoEvento)
+                .containsExactly(TipoEventoLote.REGISTRO, TipoEventoLote.RESERVA);
+        assertThat(lotes.listar(0, 50)).extracting(Lote::idLote).contains(guardado.idLote());
+        assertThat(lotes.buscarPorId(-1L)).isEmpty();
+    }
+
+    @Test
+    void guarda_destinos_con_precio_coordenada_y_flete() {
+        DestinoJdbcAdapter destinos = new DestinoJdbcAdapter(bd());
+
+        DestinoVenta destino = nuevoDestino("Mercado Central " + System.nanoTime());
+        destinos.guardarPrecioEsperado(destino.idDestinoVenta(), "Palta", Dinero.de("3.20"));
+        destinos.guardarPrecioEsperado(destino.idDestinoVenta(), "Palta", Dinero.de("3.40"));
+        destinos.guardarCoordenada(destino.idDestinoVenta(), new Coordenada(-18.0146, -70.2536));
+        destinos.guardarTarifaFlete(destino.idDestinoVenta(), Dinero.de("0.15"));
+
+        assertThat(destinos.existePorNombre(destino.nombreDestino())).isTrue();
+        assertThat(destinos.buscarPorId(destino.idDestinoVenta())).isPresent();
+        assertThat(destinos.listarActivos()).extracting(DestinoVenta::idDestinoVenta)
+                .contains(destino.idDestinoVenta());
+        assertThat(destinos.preciosEsperadosPorKg("Palta").get(destino.idDestinoVenta()).monto())
+                .isEqualByComparingTo("3.40");
+        assertThat(destinos.buscarCoordenada(destino.idDestinoVenta()).orElseThrow().latitud())
+                .isEqualTo(-18.0146, org.assertj.core.data.Offset.offset(0.0001));
+    }
+
+    @Test
+    void guarda_y_actualiza_compradores() {
+        CompradorJdbcAdapter compradores = new CompradorJdbcAdapter(bd());
+
+        Comprador comprador = nuevoComprador("2060" + cifras(7));
+        compradores.actualizar(comprador.conAutorizacion(AHORA));
+
+        assertThat(compradores.existePorDocumento(comprador.documentoComprador())).isTrue();
+        assertThat(compradores.buscarPorId(comprador.idComprador()).orElseThrow().nombreComprador())
+                .isEqualTo("Mercado Grau");
+        assertThat(compradores.listarActivos()).extracting(Comprador::idComprador).contains(comprador.idComprador());
+    }
+
+    @Test
+    void guarda_pedidos_y_cuenta_los_kg_comprometidos() {
+        LoteJdbcAdapter lotes = new LoteJdbcAdapter(bd(), new DataSourceTransactionManager(bd()));
+        PedidoJdbcAdapter pedidos = new PedidoJdbcAdapter(bd());
+        Lote lote = nuevoLote(lotes, "Olivo");
+        Comprador comprador = nuevoComprador("1040" + cifras(4));
+        DestinoVenta destino = nuevoDestino("Destino pedidos " + System.nanoTime());
+
+        Pedido pedido = nuevoPedido(lote, comprador.idComprador(), destino.idDestinoVenta());
+
+        assertThat(pedidos.buscarPorId(pedido.idPedido()).orElseThrow().cantidadKg()).isEqualByComparingTo("1200.5");
+        assertThat(pedidos.vigentesDeLote(lote.idLote())).hasSize(1);
+        assertThat(pedidos.kgComprometidosPorLote(List.of(lote.idLote())).get(lote.idLote()))
+                .isEqualByComparingTo("1200.5");
+        assertThat(pedidos.listar(0, 50)).extracting(Pedido::idPedido).contains(pedido.idPedido());
+
+        pedidos.actualizarEstado(pedido.idPedido(), EstadoPedido.CANCELADO);
+        assertThat(pedidos.buscarPorId(pedido.idPedido()).orElseThrow().estadoPedido())
+                .isEqualTo(EstadoPedido.CANCELADO);
+    }
+
+    @Test
+    void guarda_transportistas_vehiculos_y_envios() {
+        TransporteJdbcAdapter transporte = new TransporteJdbcAdapter(bd());
+        EnvioJdbcAdapter envios = new EnvioJdbcAdapter(bd());
+        LoteJdbcAdapter lotes = new LoteJdbcAdapter(bd(), new DataSourceTransactionManager(bd()));
+
+        Transportista transportista = transporte.guardarTransportista(
+                Transportista.nuevo("Juan Quispe", "952111222", "45678912"));
+        transporte.actualizarTransportista(transportista);
+        String placa = "Z" + cifras(2) + "-" + cifras(3);
+        Vehiculo vehiculo = transporte.guardarVehiculo(
+                Vehiculo.nuevo(transportista.idTransportista(), placa, new BigDecimal("5000")));
+
+        assertThat(transporte.buscarTransportista(transportista.idTransportista())).isPresent();
+        assertThat(transporte.listarTransportistas()).isNotEmpty();
+        assertThat(transporte.existeVehiculoPorPlaca(placa)).isTrue();
+        assertThat(transporte.buscarVehiculo(vehiculo.idVehiculo())).isPresent();
+        assertThat(transporte.listarVehiculos()).extracting(Vehiculo::idVehiculo).contains(vehiculo.idVehiculo());
+
+        Lote lote = nuevoLote(lotes, "Uva");
+        Pedido pedido = nuevoPedido(lote, nuevoComprador("2070" + cifras(7)).idComprador(),
+                nuevoDestino("Destino envios " + System.nanoTime()).idDestinoVenta());
+        Envio envio = envios.guardarNuevo(Envio.programar(pedido, vehiculo, "operador", AHORA));
+        envios.actualizar(envio.iniciarRuta(AHORA));
+
+        assertThat(envios.buscarPorId(envio.idEnvio()).orElseThrow().estadoEnvio()).isEqualTo(EstadoEnvio.EN_RUTA);
+        assertThat(envios.existeEnRutaDeLote(lote.idLote())).isTrue();
+        assertThat(envios.existeActivoDeVehiculo(vehiculo.idVehiculo())).isTrue();
+        assertThat(envios.listar(0, 50)).extracting(Envio::idEnvio).contains(envio.idEnvio());
+        assertThat(envios.listarActivosDesde(AHORA.minus(1, ChronoUnit.DAYS))).isNotEmpty();
+
+        envios.actualizar(envios.buscarPorId(envio.idEnvio()).orElseThrow().cancelar("Prueba"));
+        envios.guardarMotivoCancelacion(envio.idEnvio(), "Prueba");
+        assertThat(envios.existeActivoDeVehiculo(vehiculo.idVehiculo())).isFalse();
+    }
+
+    @Test
+    void guarda_usuarios_del_negocio_y_de_la_plataforma() {
+        UsuarioJdbcAdapter usuarios = new UsuarioJdbcAdapter(plataformaJdbc, bd());
+        String nombre = "dueno" + (System.nanoTime() % 1_000_000L);
+
+        Usuario dueno = usuarios.guardar(NEGOCIO, Usuario.nuevo(nombre, "hash-1", Rol.DUENO));
+        usuarios.guardar(NEGOCIO, dueno.conIntentoFallido(AHORA));
+        usuarios.cambiarClave(NEGOCIO, dueno.idUsuario(), "hash-2");
+
+        Usuario leido = usuarios.buscarPorNombre(NEGOCIO, nombre).orElseThrow();
+        assertThat(leido.hashClave()).isEqualTo("hash-2");
+        assertThat(leido.intentosFallidosSesion()).isEqualTo(1);
+        assertThat(usuarios.existePorNombre(NEGOCIO, nombre)).isTrue();
+
+        String admin = "admin" + (System.nanoTime() % 1_000_000L);
+        usuarios.guardar(null, Usuario.nuevo(admin, "hash-admin", Rol.ADMINISTRADOR_PLATAFORMA));
+        assertThat(usuarios.existePorNombre(null, admin)).isTrue();
+    }
+
+    @Test
+    void administra_el_equipo_del_negocio() {
+        EquipoJdbcAdapter equipo = new EquipoJdbcAdapter(bd());
+        String nombre = "operador" + (System.nanoTime() % 1_000_000L);
+
+        MiembroEquipo operador = equipo.crearOperador(nombre, "hash", "operador@ejemplo.pe");
+        equipo.actualizarCorreo(operador.idUsuario(), "nuevo@ejemplo.pe", true);
+        equipo.restablecerClave(operador.idUsuario(), "hash-nuevo");
+
+        assertThat(equipo.existePorNombre(nombre)).isTrue();
+        assertThat(equipo.buscar(operador.idUsuario()).orElseThrow().correo()).isEqualTo("nuevo@ejemplo.pe");
+        assertThat(equipo.destinatarios(Set.of(Rol.OPERADOR))).extracting(MiembroEquipo::idUsuario)
+                .contains(operador.idUsuario());
+        assertThat(equipo.listar()).isNotEmpty();
+
+        equipo.actualizarActivo(operador.idUsuario(), false);
+        assertThat(equipo.buscar(operador.idUsuario()).orElseThrow().activo()).isFalse();
+    }
+
+    @Test
+    void encola_notificaciones_sin_repetir() {
+        NotificacionJdbcAdapter notificaciones = new NotificacionJdbcAdapter(bd());
+        Aviso aviso = new Aviso("prueba-" + System.nanoTime(), TipoAviso.PRUEBA, "Asunto", "Cuerpo");
+        Notificacion nueva = Notificacion.nueva(aviso, "dueno@ejemplo.pe", AHORA.minus(1, ChronoUnit.MINUTES));
+
+        assertThat(notificaciones.encolar(nueva)).isTrue();
+        assertThat(notificaciones.encolar(nueva)).isFalse();
+
+        Notificacion pendiente = notificaciones.pendientes(AHORA, 500).stream()
+                .filter(n -> n.claveUnica().equals(nueva.claveUnica())).findFirst().orElseThrow();
+        notificaciones.guardar(pendiente.comoEnviada(AHORA));
+
+        assertThat(notificaciones.recientes(500)).extracting(Notificacion::claveUnica).contains(nueva.claveUnica());
+        assertThat(notificaciones.contarDesde(TipoAviso.PRUEBA, AHORA.minus(1, ChronoUnit.DAYS))).isPositive();
+    }
+}

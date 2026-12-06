@@ -7,7 +7,21 @@ on:
 jobs:
   construir:
     runs-on: ubuntu-latest
+    # MySQL de prueba para PersistenciaMysqlTest (los adaptadores JDBC contra una base real). Solo vive en esta corrida.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: clave-de-prueba
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pclave-de-prueba"
+          --health-interval 5s --health-timeout 5s --health-retries 30
     env:
+      PRUEBAS_MYSQL_URL: jdbc:mysql://127.0.0.1:3306/?allowPublicKeyRetrieval=true&useSSL=false
+      PRUEBAS_MYSQL_USUARIO: root
+      PRUEBAS_MYSQL_CLAVE: clave-de-prueba
       # SonarQube Cloud: el token va en Settings > Secrets; la organización y la clave del proyecto en Variables.
       # Mientras no estén, el análisis se salta y el resto sigue igual.
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
