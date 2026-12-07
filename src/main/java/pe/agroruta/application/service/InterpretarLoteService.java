@@ -48,7 +48,7 @@ public class InterpretarLoteService implements InterpretarLoteUseCase {
     private static final BigDecimal KG_POR_QUINTAL = new BigDecimal("46");
 
     private static final Pattern KILOS = Pattern.compile(
-            "(?<![\\d.,])(\\d++(?:[.,]\\d++)?+)\\s*+(toneladas?|tn|t|kilogramos?|kilos?|kgs?|quintales?|qq)\\b");
+            "(\\d++(?:[.,]\\d++)?+)\\s*+(toneladas?|tn|t|kilogramos?|kilos?|kgs?|quintales?|qq)\\b");
     private static final Pattern HACE = Pattern.compile("hace\\s+(\\d+|un|una|dos|tres|cuatro|cinco)\\s+(dias?|semanas?)");
     private static final Pattern FECHA_NUMEROS = Pattern.compile("\\b(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?\\b");
     private static final Pattern FECHA_PALABRAS = Pattern.compile("\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo"
@@ -124,6 +124,19 @@ public class InterpretarLoteService implements InterpretarLoteUseCase {
 
     // ---------- Lector propio (sin IA) ----------
 
+    /** La primera cantidad con unidad. Se prueba solo donde empieza un número, así la búsqueda no se repite. */
+    private static Matcher kilosEn(String t) {
+        Matcher m = KILOS.matcher(t);
+        for (int i = 0; i < t.length(); i++) {
+            boolean empieza = Character.isDigit(t.charAt(i))
+                    && (i == 0 || !Character.isDigit(t.charAt(i - 1)) && ".,".indexOf(t.charAt(i - 1)) < 0);
+            if (empieza && m.region(i, t.length()).lookingAt()) {
+                return m;
+            }
+        }
+        return null;
+    }
+
     static BorradorLote leer(String texto, LocalDate hoy, Collection<String> productos, Collection<String> chacras) {
         String original = Normalizer.normalize(texto == null ? "" : texto, Normalizer.Form.NFC);
         int largoOriginal = original.length();
@@ -133,8 +146,8 @@ public class InterpretarLoteService implements InterpretarLoteUseCase {
 
         BigDecimal kg = null;
         int finKilos = -1;
-        Matcher kilos = KILOS.matcher(t);
-        if (kilos.find()) {
+        Matcher kilos = kilosEn(t);
+        if (kilos != null) {
             kg = kilos(kilos.group(1), kilos.group(2));
             finKilos = kilos.end();
         }
