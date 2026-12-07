@@ -89,6 +89,17 @@ Las personas del negocio pueden entrar con la huella de su laptop (Windows Hello
 
 Entrar con huella respeta el bloqueo y la sesión única, y no pide el código por correo del Dueño (la huella ya es el segundo factor). Las huellas quedan ligadas al dominio de la página: `HUELLA_ORIGENES` (por defecto `URL_PUBLICA` o `http://localhost:8080`). Solo funciona con https o en localhost. Ojo: Windows Hello no distingue qué dedo es; cualquier huella dada de alta en esa cuenta de Windows puede entrar, por eso conviene registrar a cada persona en su propio equipo.
 
+### Captcha «Gira el camión»
+
+Para entrar con contraseña y para pedir el enlace de «¿Olvidaste tu contraseña?» hay que resolver un captcha propio: una imagen del campo vista desde arriba con una bandera en el borde y un camión al centro que empieza mirando a otro lado. La persona gira el camión (botones, flechas del teclado o un toque hacia donde quiere que mire) hasta que apunte a la bandera.
+
+- `POST /api/auth/captcha` da un reto: la imagen PNG (dibujada en el servidor con Java2D, con árboles y piedras de distractores y tonos al azar), la posición inicial del camión y las 12 posiciones posibles (de 30 en 30 grados). La posición de la bandera nunca sale del servidor como dato: solo está dibujada.
+- El login y `/api/auth/recuperar` reciben `idReto` y `posicion`. Cada reto sirve una sola vez y vence a los 3 minutos; si falla, responde 400 y la página pide otro.
+- Se revisa antes de la contraseña, así que un intento con el captcha mal no cuenta para el bloqueo de la cuenta. El administrador de la plataforma (sin negocio) no lo pide, y tampoco «Entrar con huella».
+- Los retos viven en memoria (como los desafíos de huella): si el servidor se reinicia, la página pide uno nuevo.
+
+Por esto `despliegue/cargar_demo.py` ya no puede entrar como Dueño u Operador por la API (no resuelve el captcha); los datos de demostración que ya están cargados no cambian.
+
 ### Correo de los avisos
 
 Los avisos salen por SMTP. Con Gmail hace falta una contraseña de aplicación (Cuenta de Google, Seguridad, Verificación en dos pasos, Contraseñas de aplicaciones). En el `.env`:

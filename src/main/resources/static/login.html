@@ -54,6 +54,9 @@
                     <span class="campo__error oculto" id="clave-error"></span>
                 </div>
 
+                <!-- Captcha «Gira el camión»: lo arma captcha.js cuando el servidor responde. -->
+                <div class="campo" id="captcha"></div>
+
                 <button class="boton boton-ancho" id="entrar" type="submit">Entrar</button>
                 <!-- Solo aparece si el equipo tiene lector de huella o Windows Hello. -->
                 <button class="boton boton-secundario boton-ancho oculto" id="entrar-huella" type="button">Entrar con
@@ -82,6 +85,7 @@
 </div>
 <script src="/js/api.js"></script>
 <script src="/js/huella.js"></script>
+<script src="/js/captcha.js"></script>
 <script src="/js/login.js"></script>
 </body>
 </html>

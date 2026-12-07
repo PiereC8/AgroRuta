@@ -82,7 +82,17 @@
         }
     }
 
-    despertar();
+    // ---------- Captcha «Gira el camión» ----------
+    // Se carga cuando el servidor ya respondió. Cada reto sirve para un solo intento: después de cada «Entrar»
+    // (salga bien o mal) se pide otro.
+    const captcha = window.Captcha.crear($('captcha'));
+    const MENSAJE_CAPTCHA = 'El camión no apunta';
+
+    despertar().then((listo) => {
+        if (listo) {
+            captcha.cargar();
+        }
+    });
 
     function marcarError(campo, mensaje) {
         const caja = $('campo-' + campo.id);
@@ -127,18 +137,28 @@
             return;
         }
         ocupado(true);
+        let recargarCaptcha = false;
         try {
             if (!await esperarServidor()) {
                 mostrarAviso('El servidor no respondió en 3 minutos. Revisa tu internet e inténtalo de nuevo.');
                 return;
             }
+            const reto = captcha.respuesta();
+            if (!reto) {
+                await captcha.cargar();
+                captcha.error('Gira el camión hasta que apunte a la bandera y vuelve a pulsar «Entrar».');
+                return;
+            }
+            recargarCaptcha = true;
             const respuesta = await window.Api.pedir('/api/auth/login', {
                 metodo: 'POST',
                 sinRedireccion: true,
                 cuerpo: {
                     identificadorNegocio: $('negocio').value.trim(),
                     nombreUsuario: $('usuario').value.trim(),
-                    clave: $('clave').value
+                    clave: $('clave').value,
+                    idReto: reto.idReto,
+                    posicion: reto.posicion
                 }
             });
             if (respuesta.rolUsuario !== 'DUENO' && respuesta.rolUsuario !== 'OPERADOR') {
@@ -151,6 +171,12 @@
             }
             entrarConSesion(respuesta);
         } catch (error) {
+            if (error.estado === 400 && error.message.startsWith(MENSAJE_CAPTCHA)) {
+                await captcha.cargar();
+                recargarCaptcha = false;
+                captcha.error(error.message);
+                return;
+            }
             // Nunca se dice cuál de los datos falló: así no se ayuda a adivinar usuarios.
             mostrarAviso(error.estado === 401
                 ? 'El negocio, el usuario o la contraseña no son correctos. Después de 5 intentos fallidos la cuenta '
@@ -158,6 +184,9 @@
                 : error.message);
         } finally {
             ocupado(false);
+            if (recargarCaptcha) {
+                captcha.cargar();
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package pe.agroruta.infrastructure.config;
 
+import java.security.SecureRandom;
 import java.time.Clock;
 
 import org.springframework.context.annotation.Bean;
@@ -11,7 +12,7 @@ import pe.agroruta.domain.port.out.*;
 
 /**
  * Punto de composicion del modulo. Acceso: alta de negocios, inicio de sesion en dos pasos, claves, equipo y
- * entrada con huella.
+ * entrada con huella, y el captcha del login.
  * Cada servicio se crea aqui con new y recibe sus puertos; los puertos (adaptadores) salen de
  * PuertosCompartidosConfig, que los crea una sola vez.
  */
@@ -87,5 +88,11 @@ public class AccesoConfig {
                                                   SesionUsuarioPort sesiones, Clock reloj) {
         return new EntrarConHuellaService(usuarios, negocios, credenciales, desafios, verificador, generador,
                 emisor, sesiones, reloj);
+    }
+
+    @Bean
+    CaptchaUseCase captchaUseCase(RetoCaptchaPort retos, DibujoCaptchaPort dibujo, GeneradorTokenPort generador,
+                                  Clock reloj) {
+        return new CaptchaService(retos, dibujo, generador, new SecureRandom(), reloj);
     }
 }

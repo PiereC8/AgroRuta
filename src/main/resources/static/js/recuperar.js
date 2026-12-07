@@ -37,6 +37,9 @@
         }
     }
 
+    /** Captcha «Gira el camión»: solo en el pedido del enlace (con el enlace ya en la mano no hace falta). */
+    let captcha = null;
+
     async function pedirEnlace(evento) {
         evento.preventDefault();
         const datos = {identificadorNegocio: $('negocio').value.trim(), nombreUsuario: $('usuario').value.trim()};
@@ -46,16 +49,28 @@
             $(bien[0] ? 'usuario' : 'negocio').focus();
             return;
         }
+        const reto = captcha.respuesta();
+        if (!reto) {
+            await captcha.cargar();
+            captcha.error('Gira el camión hasta que apunte a la bandera y vuelve a pulsar «Enviar enlace».');
+            return;
+        }
         const boton = $('enviar-pedido');
         ocupado(boton, true, 'Enviando…');
         try {
             const respuesta = await window.Api.pedir('/api/auth/recuperar', {
-                metodo: 'POST', sinRedireccion: true, cuerpo: datos
+                metodo: 'POST', sinRedireccion: true, cuerpo: {...datos, idReto: reto.idReto, posicion: reto.posicion}
             });
             mostrarAviso(respuesta.mensaje, false);
             $('pedir').classList.add('oculto');
         } catch (error) {
-            mostrarAviso(error.message, true);
+            // El reto ya se usó: se pide otro para el siguiente intento.
+            await captcha.cargar();
+            if (error.estado === 400 && error.message.startsWith('El camión no apunta')) {
+                captcha.error(error.message);
+            } else {
+                mostrarAviso(error.message, true);
+            }
         } finally {
             ocupado(boton, false, 'Enviar enlace');
         }
@@ -94,6 +109,8 @@
         $('explicacion').textContent = 'Negocio ' + negocio + '. Elige una contraseña que no uses en otro sitio.';
         $('clave').focus();
     } else {
+        captcha = window.Captcha.crear($('captcha'));
+        captcha.cargar();
         $('negocio').value = negocio;
         $(negocio ? 'usuario' : 'negocio').focus();
     }

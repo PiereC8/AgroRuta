@@ -1,5 +1,6 @@
 package pe.agroruta.infrastructure.config;
 
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -27,6 +28,8 @@ import pe.agroruta.infrastructure.adapter.out.persistence.CompradorJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.BoletaSunatJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CredencialHuellaJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.seguridad.DesafiosHuellaEnMemoria;
+import pe.agroruta.infrastructure.adapter.out.seguridad.DibujoCaptchaPng;
+import pe.agroruta.infrastructure.adapter.out.seguridad.RetosCaptchaEnMemoria;
 import pe.agroruta.infrastructure.adapter.out.persistence.ComprobanteJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.ConstanciaConsentimientoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CondicionesDestinoJdbcAdapter;
@@ -244,6 +247,16 @@ public class PuertosCompartidosConfig {
     @Bean
     DesafioHuellaPort desafioHuellaPort() {
         return new DesafiosHuellaEnMemoria();
+    }
+
+    @Bean
+    RetoCaptchaPort retoCaptchaPort() {
+        return new RetosCaptchaEnMemoria();
+    }
+
+    @Bean
+    DibujoCaptchaPort dibujoCaptchaPort() {
+        return new DibujoCaptchaPng(new SecureRandom());
     }
 
     @Bean

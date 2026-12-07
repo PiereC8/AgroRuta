@@ -70,7 +70,7 @@ public class ConfiguracionSeguridad {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/recuperar", "/api/auth/restablecer",
                                 "/api/auth/verificar", "/api/auth/reenviar-codigo", "/api/auth/huella",
-                                "/api/auth/huella/opciones", "/actuator/health").permitAll()
+                                "/api/auth/huella/opciones", "/api/auth/captcha", "/actuator/health").permitAll()
                         // Las páginas son públicas (los datos se piden a la API con el token), igual que sus recursos
                         // y el WebSocket (se autentica por token). Una página que no existe responde con la 404 propia.
                         .requestMatchers(HttpMethod.GET, "/", "/*.html").permitAll()

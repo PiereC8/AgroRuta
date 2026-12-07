@@ -1,7 +1,9 @@
 package pe.agroruta.infrastructure.adapter.in.web;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,6 +15,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import pe.agroruta.domain.model.Rol;
+import pe.agroruta.domain.port.in.CaptchaUseCase;
 import pe.agroruta.domain.port.in.IniciarSesionUseCase;
 import pe.agroruta.domain.port.in.RecuperarClaveUseCase;
 import pe.agroruta.domain.port.in.VerificarCodigoUseCase;
@@ -27,21 +30,34 @@ public class AuthController {
     private final IniciarSesionUseCase iniciarSesion;
     private final RecuperarClaveUseCase recuperarClave;
     private final VerificarCodigoUseCase verificarCodigo;
+    private final CaptchaUseCase captcha;
     private final String urlPublica;
 
     public AuthController(IniciarSesionUseCase iniciarSesion, RecuperarClaveUseCase recuperarClave,
-                          VerificarCodigoUseCase verificarCodigo,
+                          VerificarCodigoUseCase verificarCodigo, CaptchaUseCase captcha,
                           @Value("${agroruta.web.url-publica:}") String urlPublica) {
         this.iniciarSesion = iniciarSesion;
         this.recuperarClave = recuperarClave;
         this.verificarCodigo = verificarCodigo;
+        this.captcha = captcha;
         this.urlPublica = urlPublica.endsWith("/") ? urlPublica.substring(0, urlPublica.length() - 1) : urlPublica;
+    }
+
+    /** Un reto nuevo del captcha «Gira el camión». Es POST para que cuente en el límite de intentos por minuto. */
+    @PostMapping("/captcha")
+    public ResponseEntity<CaptchaUseCase.Reto> nuevoCaptcha() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(captcha.nuevo());
     }
 
     @PostMapping("/login")
     public LoginRespuesta iniciar(@Valid @RequestBody LoginSolicitud solicitud) {
         String identificadorNegocio = solicitud.identificadorNegocio() == null
                 || solicitud.identificadorNegocio().isBlank() ? null : solicitud.identificadorNegocio();
+        // El captcha va antes de revisar la clave: un intento sin resolverlo no cuenta para el bloqueo.
+        // El administrador de la plataforma no tiene pantalla (entra por la API) y no lo usa.
+        if (identificadorNegocio != null) {
+            captcha.comprobar(solicitud.idReto(), solicitud.posicion());
+        }
         var resultado = iniciarSesion.iniciar(new IniciarSesionUseCase.Comando(
                 identificadorNegocio, solicitud.nombreUsuario(), solicitud.clave()));
         return LoginRespuesta.de(resultado);
@@ -64,6 +80,7 @@ public class AuthController {
     @PostMapping("/recuperar")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MensajeRespuesta recuperar(@Valid @RequestBody RecuperarSolicitud solicitud) {
+        captcha.comprobar(solicitud.idReto(), solicitud.posicion());
         recuperarClave.solicitar(solicitud.identificadorNegocio().strip(), solicitud.nombreUsuario().strip(),
                 urlPublica.isBlank() ? ServletUriComponentsBuilder.fromCurrentContextPath().toUriString() : urlPublica);
         return new MensajeRespuesta(SOLICITUD_RECIBIDA);
@@ -76,8 +93,9 @@ public class AuthController {
                 solicitud.claveNueva());
     }
 
+    /** {@code idReto} y {@code posicion}: el captcha resuelto (hacia dónde quedó el camión). */
     public record LoginSolicitud(String identificadorNegocio, @NotBlank String nombreUsuario,
-                                 @NotBlank String clave) {
+                                 @NotBlank String clave, @Size(max = 100) String idReto, Integer posicion) {
     }
 
     /**
@@ -102,7 +120,8 @@ public class AuthController {
     }
 
     public record RecuperarSolicitud(@NotBlank @Size(max = 60) String identificadorNegocio,
-                                     @NotBlank @Size(max = 50) String nombreUsuario) {
+                                     @NotBlank @Size(max = 50) String nombreUsuario,
+                                     @Size(max = 100) String idReto, Integer posicion) {
     }
 
     public record RestablecerSolicitud(@NotBlank @Size(max = 60) String identificadorNegocio,

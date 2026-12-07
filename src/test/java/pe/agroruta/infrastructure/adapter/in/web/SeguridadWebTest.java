@@ -135,6 +135,8 @@ class SeguridadWebTest {
     pe.agroruta.domain.port.in.VerificarCodigoUseCase verificarCodigo;
     @MockitoBean
     pe.agroruta.domain.port.in.CerrarSesionUseCase cerrarSesion;
+    @MockitoBean
+    pe.agroruta.domain.port.in.CaptchaUseCase captcha;
 
     private static final String LOTE = """
             {"productoLote":"Palta Hass","cantidadKg":1250.5,"fechaCosecha":"2026-11-05","chacraOrigen":"Chacra Sur"}""";
@@ -243,6 +245,56 @@ class SeguridadWebTest {
                         .content("{\"identificadorNegocio\":\"chacra_demo\",\"nombreUsuario\":\"x\",\"clave\":\"y\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value(CredencialesInvalidasException.MENSAJE));
+    }
+
+    @Test
+    void pedir_un_reto_del_captcha_es_publico_y_no_se_guarda_en_cache() throws Exception {
+        when(captcha.nuevo()).thenReturn(new pe.agroruta.domain.port.in.CaptchaUseCase.Reto("reto-1", "iVBOR", 3, 12));
+
+        mvc.perform(post("/api/auth/captcha"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.idReto").value("reto-1"))
+                .andExpect(jsonPath("$.imagen").value("iVBOR"))
+                .andExpect(jsonPath("$.posicionInicial").value(3))
+                .andExpect(jsonPath("$.posiciones").value(12))
+                .andExpect(jsonPath("$.posicionBandera").doesNotExist());
+    }
+
+    @Test
+    void sin_resolver_el_captcha_el_login_responde_400_y_ni_se_revisa_la_clave() throws Exception {
+        doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO))
+                .when(captcha).comprobar("reto-1", 4);
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identificadorNegocio\":\"chacra_demo\",\"nombreUsuario\":\"x\",\"clave\":\"y\","
+                                + "\"idReto\":\"reto-1\",\"posicion\":4}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO));
+        org.mockito.Mockito.verifyNoInteractions(iniciarSesion);
+    }
+
+    @Test
+    void el_administrador_de_plataforma_entra_sin_captcha() throws Exception {
+        when(iniciarSesion.iniciar(any())).thenReturn(
+                new IniciarSesionUseCase.Resultado("el-token", Rol.ADMINISTRADOR_PLATAFORMA, null));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombreUsuario\":\"admin\",\"clave\":\"y\"}"))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verifyNoInteractions(captcha);
+    }
+
+    @Test
+    void sin_resolver_el_captcha_no_se_manda_el_enlace() throws Exception {
+        doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO))
+                .when(captcha).comprobar(any(), any());
+
+        mvc.perform(post("/api/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identificadorNegocio\":\"chacra_demo\",\"nombreUsuario\":\"ana\"}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verifyNoInteractions(recuperarClave);
     }
 
     @Test
