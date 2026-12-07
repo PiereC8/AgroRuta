@@ -75,13 +75,13 @@ public class RecomendarVentaService implements RecomendarVentaUseCase {
         if (guardada != null && guardada.generado().plus(VIGENCIA).isAfter(ahora)) {
             return guardada;
         }
-        List<Sugerencia> sugerencias = sugerencias(ahora.atZone(LIMA).toLocalDate());
+        List<Sugerencia> sugerencias = calcularSugerencias(ahora.atZone(LIMA).toLocalDate());
         RecomendacionVenta nueva = explicar(sugerencias, ahora);
         guardadas.put(identificadorNegocio, nueva);
         return nueva;
     }
 
-    List<Sugerencia> sugerencias(LocalDate hoy) {
+    List<Sugerencia> calcularSugerencias(LocalDate hoy) {
         List<Sugerencia> todas = new ArrayList<>();
         lotes.listar(0, ConsultarLotesUseCase.TAMANO_MAXIMO_PAGINA).stream()
                 .filter(l -> l.kgDisponibles().signum() > 0)

@@ -53,12 +53,12 @@ public class PreguntarAsistenteService implements PreguntarAsistenteUseCase {
     /** Una operación («2+2», «3x = 9») o un tema de matemáticas. */
     private static final Pattern MATEMATICA = Pattern.compile(
             "\\d\\s*[-+*/x×÷^=]\\s*[\\d(x]|ra[ií]z|ecuaci|derivad|integral|logaritm|factorial|trigonom",
-            Pattern.CASE_INSENSITIVE);
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Palabras del negocio: con ellas, una cuenta es parte de una consulta del negocio («ventas del mes − flete»). */
     private static final Pattern DEL_NEGOCIO = Pattern.compile(
             "vend|venta|gan[aóo]|cobr|deb|pag|entreg|lote|kilo|kg|merma|rechaz|product|destino|comprador|client"
                     + "|env[ií]o|flete|negocio|pedido|chacra|precio|margen|p[eé]rdida",
-            Pattern.CASE_INSENSITIVE);
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /** Lo que la IA debe contestar, tal cual, cuando no corresponde responder. */
     static final String FUERA_DE_TEMA = "FUERA_DE_TEMA";
