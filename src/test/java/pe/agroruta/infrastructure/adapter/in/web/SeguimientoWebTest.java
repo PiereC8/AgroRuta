@@ -231,6 +231,8 @@ class SeguimientoWebTest {
     void las_paginas_del_conductor_y_del_comprador_son_publicas_y_llevan_politica_de_contenido() throws Exception {
         mvc.perform(get("/conductor.html")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy",
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("unsafe-inline"))))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Compartir mi ubicación")));
         mvc.perform(get("/seguimiento.html")).andExpect(status().isOk());
         mvc.perform(get("/js/stomp.js")).andExpect(status().isOk());

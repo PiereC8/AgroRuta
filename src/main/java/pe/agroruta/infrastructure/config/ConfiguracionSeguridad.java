@@ -27,6 +27,26 @@ import pe.agroruta.infrastructure.adapter.out.seguridad.ServicioJwt;
 @Configuration
 public class ConfiguracionSeguridad {
 
+    /** Política de seguridad del contenido (CSP) de todas las páginas. Debe ser igual a la de static/vercel.json. */
+    static final String POLITICA = "default-src 'self'; "
+            + "script-src 'self' https://cdnjs.cloudflare.com https://sdk.mercadopago.com "
+            + "https://*.mlstatic.com; "
+            + "style-src 'self' https://cdnjs.cloudflare.com https://*.mlstatic.com; "
+            + "img-src 'self' data: https://tile.openstreetmap.org "
+            + "https://*.tile.openstreetmap.org https://*.mlstatic.com https://*.mercadopago.com; "
+            // El formulario de Mercado Pago baja sus textos de http2.mlstatic.com con fetch.
+            + "connect-src 'self' ws: wss: https://*.mercadopago.com https://*.mercadolibre.com "
+            + "https://*.mlstatic.com https://nominatim.openstreetmap.org; "
+            + "font-src 'self' https://*.mlstatic.com; "
+            + "frame-src https://*.mercadopago.com https://*.mercadolibre.com; "
+            + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+
+    /**
+     * La página de pago, además, deja usar estilos en línea: el formulario de Mercado Pago (Bricks) pone sus propios
+     * estilos así y, sin esto, se ve sin diseño. Solo esta página; los scripts siguen igual de cerrados.
+     */
+    static final String POLITICA_PAGO = POLITICA.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'");
+
     @Bean
     ServicioJwt servicioJwt(@Value("${agroruta.jwt.secreto}") String secreto,
                             @Value("${agroruta.jwt.horas-validez}") long horasValidez,
@@ -54,19 +74,8 @@ public class ConfiguracionSeguridad {
                         reloj);
         http
                 .csrf(AbstractHttpConfigurer::disable)
-                .headers(cabeceras -> cabeceras.contentSecurityPolicy(politica -> politica.policyDirectives(
-                        "default-src 'self'; "
-                                + "script-src 'self' https://cdnjs.cloudflare.com https://sdk.mercadopago.com "
-                                + "https://*.mlstatic.com; "
-                                + "style-src 'self' https://cdnjs.cloudflare.com https://*.mlstatic.com; "
-                                + "img-src 'self' data: https://tile.openstreetmap.org "
-                                + "https://*.tile.openstreetmap.org https://*.mlstatic.com https://*.mercadopago.com; "
-                                // El formulario de Mercado Pago baja sus textos de http2.mlstatic.com con fetch.
-                                + "connect-src 'self' ws: wss: https://*.mercadopago.com https://*.mercadolibre.com "
-                                + "https://*.mlstatic.com https://nominatim.openstreetmap.org; "
-                                + "font-src 'self' https://*.mlstatic.com; "
-                                + "frame-src https://*.mercadopago.com https://*.mercadolibre.com; "
-                                + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")))
+                .headers(cabeceras -> cabeceras.addHeaderWriter((pedido, respuesta) -> respuesta.setHeader(
+                        "Content-Security-Policy", "/pago.html".equals(pedido.getRequestURI()) ? POLITICA_PAGO : POLITICA)))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

@@ -380,6 +380,9 @@ class PagoWebTest {
                 // Sin esto el formulario de la tarjeta no aparece: baja sus textos de http2.mlstatic.com.
                 .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString(
                         "https://*.mlstatic.com https://nominatim.openstreetmap.org")))
+                // El formulario de Mercado Pago pone sus estilos en línea: solo esta página lo permite.
+                .andExpect(header().string("Content-Security-Policy",
+                        org.hamcrest.Matchers.containsString("style-src 'self' 'unsafe-inline'")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Pago de tu pedido")))
                 .andReturn().getResponse().getContentAsString();
 
