@@ -5,6 +5,7 @@ package pe.agroruta.infrastructure.adapter.in.web;
  * mande la página. Las preguntas y los textos van por POST para que no queden en la dirección ni en los registros.
  *   POST /api/asistente              pregunta libre sobre los datos del negocio
  *   POST /api/asistente/lote         registro por voz o texto libre: devuelve un borrador del lote (no guarda)
+ *   POST /api/asistente/voz          pasa a texto una grabación corta (navegadores sin reconocimiento de voz)
  *   GET  /api/asistente/hoy-conviene «Hoy conviene vender» (solo Dueño)
  *   GET  /api/asistente/alertas      resumen de alertas
  */
@@ -12,6 +13,7 @@ package pe.agroruta.infrastructure.adapter.in.web;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.List;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import pe.agroruta.domain.model.BorradorLote;
+import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RecomendacionVenta;
 import pe.agroruta.domain.model.ResumenAlertas;
 import pe.agroruta.domain.model.RespuestaAsistente;
@@ -29,6 +32,7 @@ import pe.agroruta.domain.port.in.InterpretarLoteUseCase;
 import pe.agroruta.domain.port.in.PreguntarAsistenteUseCase;
 import pe.agroruta.domain.port.in.RecomendarVentaUseCase;
 import pe.agroruta.domain.port.in.ResumirAlertasUseCase;
+import pe.agroruta.domain.port.in.TranscribirVozUseCase;
 import pe.agroruta.infrastructure.adapter.out.seguridad.ServicioJwt.DatosToken;
 
 @RestController
@@ -39,6 +43,9 @@ public class AsistenteController {
     }
 
     public record TextoLote(String texto) {
+    }
+
+    public record Grabacion(String audio, String tipo) {
     }
 
     public record BorradorRespuesta(String productoLote, BigDecimal cantidadKg, LocalDate fechaCosecha,
@@ -73,13 +80,16 @@ public class AsistenteController {
     private final InterpretarLoteUseCase interpretarLote;
     private final RecomendarVentaUseCase recomendarVenta;
     private final ResumirAlertasUseCase resumirAlertas;
+    private final TranscribirVozUseCase transcribirVoz;
 
     public AsistenteController(PreguntarAsistenteUseCase asistente, InterpretarLoteUseCase interpretarLote,
-                               RecomendarVentaUseCase recomendarVenta, ResumirAlertasUseCase resumirAlertas) {
+                               RecomendarVentaUseCase recomendarVenta, ResumirAlertasUseCase resumirAlertas,
+                               TranscribirVozUseCase transcribirVoz) {
         this.asistente = asistente;
         this.interpretarLote = interpretarLote;
         this.recomendarVenta = recomendarVenta;
         this.resumirAlertas = resumirAlertas;
+        this.transcribirVoz = transcribirVoz;
     }
 
     @PostMapping
@@ -90,6 +100,17 @@ public class AsistenteController {
     @PostMapping("/lote")
     public BorradorRespuesta lote(@AuthenticationPrincipal DatosToken usuario, @RequestBody TextoLote texto) {
         return BorradorRespuesta.de(interpretarLote.interpretar(quien(usuario), texto.texto()));
+    }
+
+    @PostMapping("/voz")
+    public TextoLote voz(@AuthenticationPrincipal DatosToken usuario, @RequestBody Grabacion grabacion) {
+        byte[] audio;
+        try {
+            audio = Base64.getDecoder().decode(grabacion.audio() == null ? "" : grabacion.audio());
+        } catch (IllegalArgumentException e) {
+            throw new DominioException("La grabación no llegó bien. Inténtalo otra vez");
+        }
+        return new TextoLote(transcribirVoz.transcribir(quien(usuario), audio, grabacion.tipo()));
     }
 
     @GetMapping("/hoy-conviene")

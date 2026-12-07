@@ -44,6 +44,14 @@ class AsistenteAdaptersTest {
             intercambio.getResponseBody().write(bytes);
             intercambio.close();
         });
+        servidor.createContext("/api/ia/transcribir", intercambio -> {
+            cuerpo.set(new String(intercambio.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            clave.set(intercambio.getRequestHeaders().getFirst("X-Clave-Servicio"));
+            byte[] bytes = respuesta.get().getBytes(StandardCharsets.UTF_8);
+            intercambio.sendResponseHeaders(estado.get(), bytes.length);
+            intercambio.getResponseBody().write(bytes);
+            intercambio.close();
+        });
         servidor.start();
         adaptador = new AsistenteIntegracionesAdapter(new ClienteHttp(Duration.ofSeconds(2), Duration.ofSeconds(2)),
                 "http://127.0.0.1:" + servidor.getAddress().getPort() + "/", "clave-servicio");
@@ -66,6 +74,32 @@ class AsistenteAdaptersTest {
         assertThat(enviado.path("datos").asText()).isEqualTo("datos");
         assertThat(enviado.path("pregunta").asText()).isEqualTo("¿Cuánto?");
         assertThat(clave.get()).isEqualTo("clave-servicio");
+    }
+
+    @Test
+    void manda_la_grabacion_en_base64_con_la_clave_y_lee_el_texto() throws IOException {
+        respuesta.set("{\"texto\":\"300 kilos de papa\",\"simulado\":false}");
+
+        assertThat(adaptador.transcribir(new byte[] {1, 2, 3}, "audio/webm")).isEqualTo("300 kilos de papa");
+
+        JsonNode enviado = new ObjectMapper().readTree(cuerpo.get());
+        assertThat(enviado.path("audio").asText()).isEqualTo("AQID");
+        assertThat(enviado.path("tipo").asText()).isEqualTo("audio/webm");
+        assertThat(clave.get()).isEqualTo("clave-servicio");
+    }
+
+    @Test
+    void el_dictado_con_error_es_no_disponible_y_apagado_avisa() {
+        estado.set(503);
+        respuesta.set("{}");
+        assertThatThrownBy(() -> adaptador.transcribir(new byte[] {1}, null))
+                .isInstanceOf(ServicioExternoNoDisponibleException.class);
+        estado.set(200);
+        respuesta.set("no es json");
+        assertThatThrownBy(() -> adaptador.transcribir(new byte[] {1}, "audio/ogg"))
+                .isInstanceOf(ServicioExternoNoDisponibleException.class);
+        assertThatThrownBy(() -> new AsistenteApagado().transcribir(new byte[] {1}, "audio/ogg"))
+                .isInstanceOf(DominioException.class).hasMessageContaining("no está activado");
     }
 
     @Test

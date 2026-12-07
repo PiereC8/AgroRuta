@@ -1,5 +1,6 @@
 package pe.agroruta.domain.port.out;
 
+import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RespuestaIa;
 
 /**
@@ -9,4 +10,9 @@ import pe.agroruta.domain.model.RespuestaIa;
 public interface AsistenteIaPort {
 
     RespuestaIa responder(String instrucciones, String datos, String pregunta);
+
+    /** Pasa a texto una grabación corta (audio/webm, audio/ogg, audio/mp4...). Sin IA, avisa que no está activado. */
+    default String transcribir(byte[] audio, String tipo) {
+        throw new DominioException("El dictado por voz no está activado en este servidor");
+    }
 }

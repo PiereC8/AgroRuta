@@ -16,7 +16,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import pe.agroruta.application.service.*;
+import pe.agroruta.application.service.TranscribirVozService;
 import pe.agroruta.domain.port.in.*;
+import pe.agroruta.domain.port.in.TranscribirVozUseCase;
 import pe.agroruta.domain.port.out.*;
 
 /**
@@ -62,6 +64,13 @@ public class ReportesConfig {
     InterpretarLoteUseCase interpretarLoteUseCase(ConsultarLotesUseCase lotes, AsistenteIaPort ia, Clock reloj,
                                                   @Value("${agroruta.asistente.lotes-diario:30}") int maximo) {
         return new InterpretarLoteService(lotes, ia, reloj, maximo);
+    }
+
+    /** Dictado por voz para navegadores sin reconocimiento de voz (Brave, Firefox): la IA pasa el audio a texto. */
+    @Bean
+    TranscribirVozUseCase transcribirVozUseCase(AsistenteIaPort ia, Clock reloj,
+                                                @Value("${agroruta.asistente.voz-diario:30}") int maximo) {
+        return new TranscribirVozService(ia, reloj, maximo);
     }
 
     @Bean

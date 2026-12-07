@@ -40,6 +40,7 @@ import pe.agroruta.domain.port.in.InterpretarLoteUseCase;
 import pe.agroruta.domain.port.in.PreguntarAsistenteUseCase;
 import pe.agroruta.domain.port.in.RecomendarVentaUseCase;
 import pe.agroruta.domain.port.in.ResumirAlertasUseCase;
+import pe.agroruta.domain.port.in.TranscribirVozUseCase;
 import pe.agroruta.infrastructure.adapter.out.seguridad.ServicioJwt;
 import pe.agroruta.infrastructure.config.ConfiguracionSeguridad;
 
@@ -70,6 +71,8 @@ class AsistenteWebTest {
     RecomendarVentaUseCase recomendarVenta;
     @MockitoBean
     ResumirAlertasUseCase resumirAlertas;
+    @MockitoBean
+    TranscribirVozUseCase transcribirVoz;
 
     private static final Instant GENERADO = Instant.parse("2026-12-07T15:00:00Z");
 
@@ -122,6 +125,25 @@ class AsistenteWebTest {
                 .andExpect(jsonPath("$.completo").value(false))
                 .andExpect(jsonPath("$.conIa").value(true));
         verify(interpretarLote).interpretar("empresa_demo/operador.uno", "1.5 toneladas de papa ayer");
+    }
+
+    @Test
+    void el_dictado_por_voz_devuelve_el_texto_y_rechaza_una_grabacion_rota() throws Exception {
+        when(transcribirVoz.transcribir(anyString(), any(), anyString())).thenReturn("300 kilos de papa");
+        String token = jwt.emitir("empresa_demo", "operador.uno", Rol.OPERADOR);
+
+        mvc.perform(post("/api/asistente/voz").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"audio\":\"AQID\",\"tipo\":\"audio/webm\"}").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.texto").value("300 kilos de papa"));
+        verify(transcribirVoz).transcribir(eq("empresa_demo/operador.uno"), eq(new byte[] {1, 2, 3}), eq("audio/webm"));
+
+        mvc.perform(post("/api/asistente/voz").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"audio\":\"%%%\",\"tipo\":\"audio/webm\"}").header("Authorization", "Bearer " + token))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.error").value("La grabación no llegó bien. Inténtalo otra vez"));
+        mvc.perform(post("/api/asistente/voz").contentType(MediaType.APPLICATION_JSON).content("{\"audio\":\"AQID\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
