@@ -2,6 +2,7 @@ package pe.agroruta.domain.model;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 // RFF-04: vehículo de un transportista con placa y capacidad en kg.
@@ -11,7 +12,7 @@ public record Vehiculo(Long idVehiculo, Long idTransportista, String placaVehicu
 
     public static final BigDecimal CAPACIDAD_MAXIMA_KG = new BigDecimal("100000");
 
-    private static final Pattern FORMATO_PLACA = Pattern.compile("^[A-Z0-9]{3}-?[A-Z0-9]{3,4}$");
+    private static final Pattern FORMATO_PLACA = Pattern.compile("^[A-Z0-9]{3}-[A-Z0-9]{3,4}$");
 
     public Vehiculo {
         if (idTransportista == null) {
@@ -20,7 +21,7 @@ public record Vehiculo(Long idVehiculo, Long idTransportista, String placaVehicu
         if (placaVehiculo == null) {
             throw new DominioException("La placa es obligatoria");
         }
-        placaVehiculo = placaVehiculo.strip().toUpperCase();
+        placaVehiculo = normalizarPlaca(placaVehiculo);
         if (!FORMATO_PLACA.matcher(placaVehiculo).matches()) {
             throw new DominioException("La placa debe tener el formato ABC-123");
         }
@@ -46,5 +47,14 @@ public record Vehiculo(Long idVehiculo, Long idTransportista, String placaVehicu
 
     public Vehiculo conId(Long nuevoIdVehiculo) {
         return new Vehiculo(nuevoIdVehiculo, idTransportista, placaVehiculo, capacidadKg, vehiculoActivo);
+    }
+
+    /**
+     * La placa como se guarda: en mayúsculas y con guion después del tercer carácter ("abc123", "ABC 123" y
+     * "ABC-123" son la misma). Así la placa única no deja registrar dos veces el mismo vehículo.
+     */
+    public static String normalizarPlaca(String placa) {
+        String junta = placa.strip().toUpperCase(Locale.ROOT).replaceAll("[\\s-]", "");
+        return junta.length() > 3 ? junta.substring(0, 3) + "-" + junta.substring(3) : junta;
     }
 }

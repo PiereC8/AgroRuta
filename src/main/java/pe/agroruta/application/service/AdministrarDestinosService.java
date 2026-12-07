@@ -9,24 +9,28 @@ import pe.agroruta.domain.model.DestinoVenta;
 import pe.agroruta.domain.model.DestinoYaExisteException;
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.DominioException;
+import pe.agroruta.domain.model.NombreUnificado;
 import pe.agroruta.domain.port.in.AdministrarDestinosUseCase;
 import pe.agroruta.domain.port.out.DestinoRepositoryPort;
 import pe.agroruta.domain.port.out.PreciosDestinoPort;
+import pe.agroruta.domain.port.out.NombresRegistradosPort;
 import pe.agroruta.domain.port.out.UbicacionDestinoPort;
 
 // RFF-04: destinos con su precio esperado por producto, tarifa de flete y
-// ubicación en el mapa. Cómo: valida cada dato (precio > 0, flete no negativo, punto dentro del Perú) y lo guarda.
+// ubicación en el mapa. Cómo: el producto se unifica con el nombre ya registrado (palta / Palta); valida cada dato (precio > 0, flete no negativo, punto dentro del Perú) y lo guarda.
 public class AdministrarDestinosService implements AdministrarDestinosUseCase {
 
     private final DestinoRepositoryPort destinos;
     private final PreciosDestinoPort precios;
     private final UbicacionDestinoPort ubicaciones;
+    private final NombresRegistradosPort nombres;
 
     public AdministrarDestinosService(DestinoRepositoryPort destinos, PreciosDestinoPort precios,
-                                      UbicacionDestinoPort ubicaciones) {
+                                      UbicacionDestinoPort ubicaciones, NombresRegistradosPort nombres) {
         this.destinos = destinos;
         this.precios = precios;
         this.ubicaciones = ubicaciones;
+        this.nombres = nombres;
     }
 
     @Override
@@ -46,13 +50,15 @@ public class AdministrarDestinosService implements AdministrarDestinosUseCase {
     @Override
     public void fijarPrecioEsperado(Long idDestinoVenta, String productoLote, Dinero precioPorKg) {
         obtener(idDestinoVenta);
-        if (productoLote == null || productoLote.strip().length() < 2 || productoLote.strip().length() > 80) {
+        String producto = NombreUnificado.unificar(productoLote,
+                nombres.registrados(NombresRegistradosPort.Campo.PRODUCTO));
+        if (producto == null || producto.length() < 2 || producto.length() > 80) {
             throw new DominioException("El producto es obligatorio y tiene de 2 a 80 caracteres");
         }
         if (precioPorKg == null || !precioPorKg.esPositivo()) {
             throw new DominioException("El precio esperado por kg debe ser mayor que cero");
         }
-        precios.guardarPrecioEsperado(idDestinoVenta, productoLote.strip(), precioPorKg);
+        precios.guardarPrecioEsperado(idDestinoVenta, producto, precioPorKg);
     }
 
     @Override

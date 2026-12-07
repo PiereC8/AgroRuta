@@ -23,9 +23,13 @@ public final class ReglasCaptcha {
     public static final int HUECO_MINIMO = 90;
     public static final int HUECO_MAXIMO = ANCHO - CAJA_PIEZA - 8;
     public static final Duration VIGENCIA = Duration.ofMinutes(3);
+    /** Lo que dura el pase de una pieza bien encajada, para pulsar «Entrar» o «Enviar enlace». */
+    public static final Duration VIGENCIA_PASE = Duration.ofMinutes(3);
 
     public static final String INCORRECTO = "La pieza no encaja en el hueco. Deslízala hasta que calce y vuelve a "
             + "intentarlo.";
+    public static final String VENCIDO = "La verificación venció. Resuelve la nueva pieza.";
+    public static final String SIN_VERIFICAR = "Completa la verificación de seguridad para continuar.";
 
     private ReglasCaptcha() {
     }

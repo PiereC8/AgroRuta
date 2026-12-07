@@ -56,6 +56,16 @@ public class LoteController {
         return consultarLotes.listar(pagina, tamano).stream().map(LoteRespuesta::de).toList();
     }
 
+    @GetMapping("/productos")
+    public List<String> productos() {
+        return consultarLotes.productos();
+    }
+
+    @GetMapping("/chacras")
+    public List<String> chacras() {
+        return consultarLotes.chacras();
+    }
+
     @GetMapping("/{idLote}")
     public LoteRespuesta obtener(@PathVariable Long idLote) {
         return LoteRespuesta.de(consultarLotes.obtener(idLote));

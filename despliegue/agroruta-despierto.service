@@ -1,0 +1,7 @@
+[Unit]
+Description=Mantiene despierta la aplicacion de AgroRuta en Render (plan gratuito: duerme tras 15 min sin uso)
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+ExecStart=/usr/bin/curl -fsS -o /dev/null -m 150 https://agroruta-api.onrender.com/api/publico/despierto

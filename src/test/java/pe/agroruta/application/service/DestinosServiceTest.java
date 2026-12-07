@@ -137,7 +137,7 @@ class DestinosServiceTest {
     }
 
     private final DestinosEnMemoria destinos = new DestinosEnMemoria();
-    private final AdministrarDestinosService administrar = new AdministrarDestinosService(destinos, destinos, destinos);
+    private final AdministrarDestinosService administrar = new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of());
 
     @Test
     void registra_un_destino_y_no_permite_repetir_el_nombre() {
@@ -145,6 +145,8 @@ class DestinosServiceTest {
 
         assertThat(destino.idDestinoVenta()).isEqualTo(1L);
         assertThatThrownBy(() -> administrar.registrarDestino("mercado lima", "Lima", false))
+                .isInstanceOf(DestinoYaExisteException.class);
+        assertThatThrownBy(() -> administrar.registrarDestino(" Mercado   Lima ", "Lima", false))
                 .isInstanceOf(DestinoYaExisteException.class);
     }
 
@@ -161,6 +163,24 @@ class DestinosServiceTest {
 
         administrar.fijarPrecioEsperado(1L, "Palta Hass", Dinero.de("5.50"));
         assertThat(destinos.preciosEsperadosPorKg("palta hass")).containsEntry(1L, Dinero.de("5.50"));
+    }
+
+    @Test
+    void el_precio_usa_el_nombre_del_producto_ya_registrado() {
+        List<String> guardados = new ArrayList<>();
+        DestinosEnMemoria precios = new DestinosEnMemoria() {
+            @Override
+            public void guardarPrecioEsperado(Long id, String producto, Dinero precio) {
+                guardados.add(producto);
+            }
+        };
+        var conProductos = new AdministrarDestinosService(destinos, precios, destinos, c -> List.of("Palta Hass"));
+        administrar.registrarDestino("Mercado Lima", "Lima", false);
+
+        conProductos.fijarPrecioEsperado(1L, "PALTA  hass", Dinero.de("5"));
+        conProductos.fijarPrecioEsperado(1L, " uva red globe", Dinero.de("4"));
+
+        assertThat(guardados).containsExactly("Palta Hass", "Uva red globe");
     }
 
     @Test

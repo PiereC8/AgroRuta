@@ -39,16 +39,16 @@
         && p.productoLote.toLowerCase() === producto.trim().toLowerCase());
 
     // Muestra los precios ya fijados y, si hay uno solo, abre el formulario con él para cambiarlo.
-    // Productos para elegir: los de tus lotes y los que ya tienen precio en este destino (sin repetir).
+    // Productos para elegir: los de tus lotes y los que ya tienen precio en algún destino (sin repetir).
     async function productosParaPrecio(destino) {
-        let lotes = [];
+        let registrados = [];
         try {
-            lotes = await window.Ui.cargarTodo('/api/lotes');
+            registrados = await window.Api.pedir('/api/lotes/productos');
         } catch (error) {
-            lotes = [];
+            registrados = [];
         }
         const nombres = new Map();
-        for (const nombre of [...lotes.map((l) => l.productoLote), ...(destino.precios || []).map((p) => p.productoLote)]) {
+        for (const nombre of [...registrados, ...(destino.precios || []).map((p) => p.productoLote)]) {
             if (nombre && !nombres.has(nombre.trim().toLowerCase())) {
                 nombres.set(nombre.trim().toLowerCase(), nombre.trim());
             }

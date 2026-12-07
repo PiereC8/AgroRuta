@@ -22,7 +22,7 @@ class AnalisisFinancieroTest {
     private static FilaEntrega fila(String ingreso, String flete, boolean cobrada) {
         Dinero ingresoReal = Dinero.de(ingreso);
         Dinero fleteTotal = Dinero.de(flete);
-        return new FilaEntrega(1L, 1L, Instant.parse("2026-11-05T15:00:00Z"), "Mercado Central", "Palta Hass",
+        return new FilaEntrega(1L, 1L, Instant.parse("2026-11-05T15:00:00Z"), 1L, "Mercado Central", "Palta Hass",
                 "Mercado Lima", new BigDecimal("100"), new BigDecimal("90"), new BigDecimal("6"),
                 new BigDecimal("4"), ingresoReal, fleteTotal, ingresoReal.restar(fleteTotal), ingresoReal, Dinero.CERO,
                 cobrada);

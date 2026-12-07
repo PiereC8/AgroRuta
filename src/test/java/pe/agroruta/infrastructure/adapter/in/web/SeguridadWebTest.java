@@ -267,15 +267,40 @@ class SeguridadWebTest {
     }
 
     @Test
+    void verificar_la_pieza_es_publico_y_entrega_el_pase_sin_cache() throws Exception {
+        when(captcha.verificar("reto-1", 140)).thenReturn(
+                new pe.agroruta.domain.port.in.CaptchaUseCase.Pase("pase-1", 180));
+
+        mvc.perform(post("/api/auth/captcha/verificar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idReto\":\"reto-1\",\"posicion\":140}"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.pase").value("pase-1"))
+                .andExpect(jsonPath("$.segundos").value(180));
+    }
+
+    @Test
+    void si_la_pieza_no_encaja_la_verificacion_responde_400() throws Exception {
+        when(captcha.verificar("reto-1", 10)).thenThrow(
+                new DominioException(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO));
+
+        mvc.perform(post("/api/auth/captcha/verificar").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"idReto\":\"reto-1\",\"posicion\":10}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO));
+    }
+
+    @Test
     void sin_resolver_el_captcha_el_login_responde_400_y_ni_se_revisa_la_clave() throws Exception {
-        doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO))
-                .when(captcha).comprobar("reto-1", 140);
+        doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.SIN_VERIFICAR))
+                .when(captcha).comprobar("pase-1");
 
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"identificadorNegocio\":\"chacra_demo\",\"nombreUsuario\":\"x\",\"clave\":\"y\","
-                                + "\"idReto\":\"reto-1\",\"posicion\":140}"))
+                                + "\"pase\":\"pase-1\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO));
+                .andExpect(jsonPath("$.error").value(pe.agroruta.domain.model.ReglasCaptcha.SIN_VERIFICAR));
         org.mockito.Mockito.verifyNoInteractions(iniciarSesion);
     }
 
@@ -292,8 +317,8 @@ class SeguridadWebTest {
 
     @Test
     void sin_resolver_el_captcha_no_se_manda_el_enlace() throws Exception {
-        doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO))
-                .when(captcha).comprobar(any(), any());
+        doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.SIN_VERIFICAR))
+                .when(captcha).comprobar(any());
 
         mvc.perform(post("/api/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"identificadorNegocio\":\"chacra_demo\",\"nombreUsuario\":\"ana\"}"))

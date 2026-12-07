@@ -15,4 +15,10 @@ public interface ConsultarLotesUseCase {
     LoteConStock obtener(Long idLote);
 
     List<EventoLote> historial(Long idLote);
+
+    /** Productos ya usados en lotes o precios, para sugerirlos al registrar un lote. */
+    List<String> productos();
+
+    /** Chacras de origen ya usadas, para sugerirlas al registrar un lote. */
+    List<String> chacras();
 }

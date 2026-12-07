@@ -22,15 +22,22 @@
 
     // RFF-05: formulario para registrar un lote.
     async function registrar() {
+        // Sugerencias: los productos y chacras ya registrados, para no escribir el mismo de otra forma.
+        const [productos, chacras] = await Promise.all(['/api/lotes/productos', '/api/lotes/chacras']
+            .map((ruta) => window.Api.pedir(ruta).catch(() => [])));
         const creado = await window.Ui.panel({
             titulo: 'Registrar lote',
             textoEnviar: 'Registrar lote',
             campos: [
-                {id: 'productoLote', etiqueta: 'Producto', tipo: 'texto', requerido: true, marcador: 'Palta Hass'},
+                {id: 'productoLote', etiqueta: 'Producto', tipo: 'texto', requerido: true, marcador: 'Palta Hass',
+                    sugerencias: productos,
+                    ayuda: productos.length ? 'Elige uno de la lista o escribe uno nuevo.' : null},
                 {id: 'cantidadKg', etiqueta: 'Cantidad cosechada (kg)', tipo: 'numero', requerido: true},
                 {id: 'fechaCosecha', etiqueta: 'Fecha de cosecha', tipo: 'fecha', requerido: true, maximoFecha: hoy(),
                     valor: hoy(), validar: (v) => v > hoy() ? 'La fecha de cosecha no puede ser futura.' : null},
-                {id: 'chacraOrigen', etiqueta: 'Chacra de origen', tipo: 'texto', requerido: true}
+                {id: 'chacraOrigen', etiqueta: 'Chacra de origen', tipo: 'texto', requerido: true,
+                    sugerencias: chacras,
+                    ayuda: chacras.length ? 'Elige una de la lista o escribe una nueva.' : null}
             ],
             enviar: (v) => window.Api.pedir('/api/lotes', {metodo: 'POST', cuerpo: {
                 productoLote: v.productoLote, cantidadKg: v.cantidadKg, fechaCosecha: v.fechaCosecha,

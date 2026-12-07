@@ -1,0 +1,10 @@
+[Unit]
+Description=Llama a AgroRuta en Render cada 10 minutos
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=10min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

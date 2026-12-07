@@ -32,7 +32,7 @@ public class ReporteJdbcAdapter implements ReporteRepositoryPort {
     @Override
     public List<FilaEntrega> entregas(FiltroReporte filtro, int limite) {
         StringBuilder sql = new StringBuilder("SELECT l.id_liquidacion, l.id_pedido, l.fecha_entrega, "
-                + "c.nombre_comprador, lo.producto_lote, d.nombre_destino, l.cantidad_despachada_kg, "
+                + "c.id_comprador, c.nombre_comprador, lo.producto_lote, d.nombre_destino, l.cantidad_despachada_kg, "
                 + "l.cantidad_recibida_kg, l.merma_kg, l.rechazo_kg, l.ingreso_real, l.costo_flete_total, "
                 + "l.ganancia_real, l.ganancia_esperada, l.perdida_merma_rechazo, "
                 + "EXISTS (SELECT 1 FROM pago pg WHERE pg.id_liquidacion = l.id_liquidacion "
@@ -54,7 +54,7 @@ public class ReporteJdbcAdapter implements ReporteRepositoryPort {
         parametros.add(limite);
         return jdbc.query(sql.toString(), (rs, fila) -> new FilaEntrega(rs.getLong("id_liquidacion"),
                 rs.getLong("id_pedido"), Sql.instante(rs.getTimestamp("fecha_entrega")),
-                rs.getString("nombre_comprador"), rs.getString("producto_lote"), rs.getString("nombre_destino"),
+                rs.getLong("id_comprador"), rs.getString("nombre_comprador"), rs.getString("producto_lote"), rs.getString("nombre_destino"),
                 rs.getBigDecimal("cantidad_despachada_kg"), rs.getBigDecimal("cantidad_recibida_kg"),
                 rs.getBigDecimal("merma_kg"), rs.getBigDecimal("rechazo_kg"),
                 new Dinero(rs.getBigDecimal("ingreso_real")), new Dinero(rs.getBigDecimal("costo_flete_total")),

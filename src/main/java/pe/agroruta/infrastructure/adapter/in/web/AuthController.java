@@ -14,6 +14,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import pe.agroruta.domain.model.Negocio;
 import pe.agroruta.domain.model.Rol;
 import pe.agroruta.domain.port.in.CaptchaUseCase;
 import pe.agroruta.domain.port.in.IniciarSesionUseCase;
@@ -49,14 +50,21 @@ public class AuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(captcha.nuevo());
     }
 
+    /** Al soltar la pieza: si encaja, entrega el pase que llevan el login o la recuperación. Gasta el reto. */
+    @PostMapping("/captcha/verificar")
+    public ResponseEntity<CaptchaUseCase.Pase> verificarCaptcha(@Valid @RequestBody CaptchaSolicitud solicitud) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(captcha.verificar(solicitud.idReto(), solicitud.posicion()));
+    }
+
     @PostMapping("/login")
     public LoginRespuesta iniciar(@Valid @RequestBody LoginSolicitud solicitud) {
         String identificadorNegocio = solicitud.identificadorNegocio() == null
-                || solicitud.identificadorNegocio().isBlank() ? null : solicitud.identificadorNegocio();
+                || solicitud.identificadorNegocio().isBlank() ? null : Negocio.normalizar(solicitud.identificadorNegocio());
         // El captcha va antes de revisar la clave: un intento sin resolverlo no cuenta para el bloqueo.
         // El administrador de la plataforma no tiene pantalla (entra por la API) y no lo usa.
         if (identificadorNegocio != null) {
-            captcha.comprobar(solicitud.idReto(), solicitud.posicion());
+            captcha.comprobar(solicitud.pase());
         }
         var resultado = iniciarSesion.iniciar(new IniciarSesionUseCase.Comando(
                 identificadorNegocio, solicitud.nombreUsuario(), solicitud.clave()));
@@ -66,13 +74,13 @@ public class AuthController {
     /** Segundo paso del Dueño: el código de 6 dígitos que le llegó al correo. Si es correcto, entrega el token. */
     @PostMapping("/verificar")
     public LoginRespuesta verificar(@Valid @RequestBody VerificarSolicitud solicitud) {
-        return LoginRespuesta.de(verificarCodigo.verificar(solicitud.identificadorNegocio().strip(),
+        return LoginRespuesta.de(verificarCodigo.verificar(Negocio.normalizar(solicitud.identificadorNegocio()),
                 solicitud.desafio(), solicitud.codigo()));
     }
 
     @PostMapping("/reenviar-codigo")
     public MensajeRespuesta reenviarCodigo(@Valid @RequestBody ReenviarSolicitud solicitud) {
-        String correoOculto = verificarCodigo.reenviar(solicitud.identificadorNegocio().strip(), solicitud.desafio());
+        String correoOculto = verificarCodigo.reenviar(Negocio.normalizar(solicitud.identificadorNegocio()), solicitud.desafio());
         return new MensajeRespuesta("Te enviamos un código nuevo a " + correoOculto + ".");
     }
 
@@ -80,8 +88,8 @@ public class AuthController {
     @PostMapping("/recuperar")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MensajeRespuesta recuperar(@Valid @RequestBody RecuperarSolicitud solicitud) {
-        captcha.comprobar(solicitud.idReto(), solicitud.posicion());
-        recuperarClave.solicitar(solicitud.identificadorNegocio().strip(), solicitud.nombreUsuario().strip(),
+        captcha.comprobar(solicitud.pase());
+        recuperarClave.solicitar(Negocio.normalizar(solicitud.identificadorNegocio()), solicitud.nombreUsuario().strip(),
                 urlPublica.isBlank() ? ServletUriComponentsBuilder.fromCurrentContextPath().toUriString() : urlPublica);
         return new MensajeRespuesta(SOLICITUD_RECIBIDA);
     }
@@ -89,13 +97,17 @@ public class AuthController {
     @PostMapping("/restablecer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void restablecer(@Valid @RequestBody RestablecerSolicitud solicitud) {
-        recuperarClave.restablecer(solicitud.identificadorNegocio().strip(), solicitud.token(),
+        recuperarClave.restablecer(Negocio.normalizar(solicitud.identificadorNegocio()), solicitud.token(),
                 solicitud.claveNueva());
     }
 
-    /** {@code idReto} y {@code posicion}: el captcha resuelto (hasta dónde se deslizó la pieza). */
+    /** {@code idReto} y {@code posicion}: hasta dónde se deslizó la pieza en ese reto. */
+    public record CaptchaSolicitud(@Size(max = 400) String idReto, Integer posicion) {
+    }
+
+    /** {@code pase}: el que entregó el captcha al encajar la pieza. */
     public record LoginSolicitud(String identificadorNegocio, @NotBlank String nombreUsuario,
-                                 @NotBlank String clave, @Size(max = 100) String idReto, Integer posicion) {
+                                 @NotBlank String clave, @Size(max = 400) String pase) {
     }
 
     /**
@@ -121,7 +133,7 @@ public class AuthController {
 
     public record RecuperarSolicitud(@NotBlank @Size(max = 60) String identificadorNegocio,
                                      @NotBlank @Size(max = 50) String nombreUsuario,
-                                     @Size(max = 100) String idReto, Integer posicion) {
+                                     @Size(max = 400) String pase) {
     }
 
     public record RestablecerSolicitud(@NotBlank @Size(max = 60) String identificadorNegocio,

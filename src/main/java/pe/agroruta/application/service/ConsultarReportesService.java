@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import pe.agroruta.domain.model.AnalisisFinanciero;
 import pe.agroruta.domain.model.DestinoVenta;
@@ -142,19 +143,30 @@ public class ConsultarReportesService implements ConsultarReportesUseCase {
     }
 
     private List<FilaRanking> ranking(List<FilaEntrega> entregas, Dimension dimension) {
-        Function<FilaEntrega, String> clave = switch (dimension) {
+        // Los compradores se agrupan por quién son (id), no por el nombre: dos "Juan Pérez" no se suman juntos.
+        Function<FilaEntrega, Object> clave = switch (dimension) {
+            case DESTINO -> FilaEntrega::destino;
+            case PRODUCTO -> FilaEntrega::producto;
+            case COMPRADOR -> FilaEntrega::idComprador;
+        };
+        Function<FilaEntrega, String> nombreDe = switch (dimension) {
             case DESTINO -> FilaEntrega::destino;
             case PRODUCTO -> FilaEntrega::producto;
             case COMPRADOR -> FilaEntrega::comprador;
         };
-        Map<String, List<FilaEntrega>> grupos = new LinkedHashMap<>();
+        Map<Object, List<FilaEntrega>> grupos = new LinkedHashMap<>();
         for (FilaEntrega fila : entregas) {
             grupos.computeIfAbsent(clave.apply(fila), k -> new ArrayList<>()).add(fila);
         }
+        Map<String, Long> vecesPorNombre = grupos.values().stream()
+                .collect(Collectors.groupingBy(filas -> nombreDe.apply(filas.get(0)), Collectors.counting()));
         List<FilaRanking> ranking = new ArrayList<>();
-        grupos.forEach((nombre, filas) -> {
+        grupos.forEach((idGrupo, filas) -> {
             Indicadores totales = Indicadores.de(filas);
-            ranking.add(new FilaRanking(nombre, filas.size(), totales.gananciaReal(), margen(totales),
+            String nombre = nombreDe.apply(filas.get(0));
+            // Si dos compradores se llaman igual, se distinguen por su número.
+            String etiqueta = vecesPorNombre.get(nombre) > 1 ? nombre + " (comprador " + idGrupo + ")" : nombre;
+            ranking.add(new FilaRanking(etiqueta, filas.size(), totales.gananciaReal(), margen(totales),
                     totales.mermaKg()));
         });
         ranking.sort(Comparator.comparing((FilaRanking f) -> f.ganancia().monto()).reversed()

@@ -753,6 +753,88 @@ a {
     background: #F7F9F7;
 }
 
+/* Mientras carga el reto (o el servidor arranca) y cuando la pieza ya encajó. */
+.captcha__marco {
+    position: relative;
+}
+
+.captcha__estado,
+.captcha__sello {
+    position: absolute;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 0.8125rem;
+}
+
+.captcha__estado {
+    inset: 0;
+    color: var(--texto-suave);
+}
+
+.captcha--cargando .captcha__estado {
+    display: flex;
+}
+
+.captcha__sello {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 8px 12px;
+    background: rgba(15, 61, 46, 0.88);
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+.captcha__sello svg {
+    width: 18px;
+    height: 18px;
+}
+
+.captcha--verificado {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 1px var(--verde);
+}
+
+.captcha--verificado .captcha__sello {
+    display: flex;
+}
+
+.captcha--verificado .captcha__escudo {
+    background: var(--verde);
+    color: #FFFFFF;
+}
+
+.captcha--verificado .captcha__instruccion {
+    color: var(--verde-oscuro);
+    font-weight: 600;
+}
+
+/* Indicador de carga (captcha y aviso de conexión). */
+.giro {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--borde);
+    border-top-color: var(--verde);
+    border-radius: 50%;
+    vertical-align: -3px;
+    animation: giro 0.8s linear infinite;
+}
+
+@keyframes giro {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .giro {
+        animation-duration: 2.4s;
+    }
+}
+
 
 /* ---------- Adaptación ---------- */
 

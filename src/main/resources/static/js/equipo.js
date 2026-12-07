@@ -128,6 +128,16 @@
     }
 
     async function registrarHuella(m) {
+        if (!huellaDisponible) {
+            await window.Ui.detalle({
+                titulo: 'Agregar huella de ' + m.nombreUsuario,
+                texto: 'Este equipo no tiene Windows Hello activado, por eso no puede registrar una huella. Actívalo en '
+                    + 'Configuración de Windows › Cuentas › Opciones de inicio de sesión (huella, rostro o PIN) y '
+                    + 'vuelve a abrir esta pantalla. También puedes registrarla desde el equipo o el celular de '
+                    + m.nombreUsuario + ', entrando allí como Dueño.'
+            });
+            return;
+        }
         const suyas = huellasPorPersona.get(m.idUsuario) || [];
         const registradas = suyas.length === 0 ? 'Todavía no tiene equipos con huella.'
             : 'Ya tiene: ' + suyas.map((h) => h.nombreEquipo).join(', ') + '.';
@@ -207,8 +217,8 @@
                     if (m.rolUsuario === 'OPERADOR') {
                         botones.push(window.Ui.boton('Clave', 'boton-secundario', () => restablecerClave(m)));
                     }
-                    if (huellaDisponible && m.usuarioActivo) {
-                        botones.push(window.Ui.boton('Huella', 'boton-secundario', () => registrarHuella(m)));
+                    if (m.usuarioActivo) {
+                        botones.push(window.Ui.boton('Agregar huella', 'boton-secundario', () => registrarHuella(m)));
                     }
                     if ((huellasPorPersona.get(m.idUsuario) || []).length > 0) {
                         botones.push(window.Ui.boton('Quitar huella', 'boton-secundario', () => quitarHuella(m)));
@@ -263,12 +273,9 @@
         }
     }
 
-    // Si este equipo no tiene lector de huella ni Windows Hello, no se ofrece registrar (sí quitar).
+    // «Agregar huella» siempre aparece; si este equipo no tiene Windows Hello, al pulsarlo explica cómo activarlo.
     window.Huella.disponible().then((si) => {
         huellaDisponible = si;
-        if (si && !$('personas').classList.contains('oculto')) {
-            cargarPersonas();
-        }
     });
 
     window.Ui.pestanas($('pestanas'), [

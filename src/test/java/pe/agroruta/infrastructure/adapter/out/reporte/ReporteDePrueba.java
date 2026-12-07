@@ -30,7 +30,7 @@ final class ReporteDePrueba {
         Dinero ingresoReal = Dinero.de(ingreso);
         Dinero fleteTotal = Dinero.de(flete);
         Dinero ganancia = ingresoReal.restar(fleteTotal);
-        return new FilaEntrega((long) numero, (long) numero, Instant.parse("2026-11-05T15:30:00Z"), comprador,
+        return new FilaEntrega((long) numero, (long) numero, Instant.parse("2026-11-05T15:30:00Z"), 1L, comprador,
                 "Palta Hass", "Mercado Lima", new BigDecimal("100.000"), new BigDecimal("94.500"),
                 new BigDecimal("3.500"), new BigDecimal("2.000"), ingresoReal, fleteTotal, ganancia,
                 ganancia.sumar(Dinero.de("30.00")), Dinero.de("30.00"), numero % 2 == 0);

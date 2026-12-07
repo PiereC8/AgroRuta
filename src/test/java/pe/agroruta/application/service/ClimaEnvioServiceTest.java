@@ -91,7 +91,7 @@ class ClimaEnvioServiceTest {
     void preparar() {
         EquipoEnMemoria equipo = new EquipoEnMemoria();
         equipo.miembros.add(new MiembroEquipo(1L, "dueno.demo", Rol.DUENO, "dueno@empresa.pe", true, true));
-        new AdministrarDestinosService(destinos, destinos, destinos).registrarDestino("Mercado Tacna", "Tacna", false);
+        new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of()).registrarDestino("Mercado Tacna", "Tacna", false);
         destinos.guardarCoordenada(1L, TACNA);
         Lote lote = Lote.nuevo("Palta", new BigDecimal("1000"), LocalDate.of(2026, 11, 30), "Sur", "dueno.demo",
                 AHORA.minus(Duration.ofDays(1)), LocalDate.of(2026, 12, 1)).conId(1L);

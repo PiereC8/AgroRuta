@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class SeguimientoServiceTest {
         conductor = new SeguimientoConductorService(envios, pedidos, destinos, seguimiento, publicador, calculador,
                 rutas, RELOJ);
         consulta = new ConsultarSeguimientoService(envios, pedidos, destinos, destinos, seguimiento, rutas, RELOJ);
-        new AdministrarDestinosService(destinos, destinos, destinos).registrarDestino("Mercado Tacna", "Tacna", false);
+        new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of()).registrarDestino("Mercado Tacna", "Tacna", false);
         destinos.guardarCoordenada(1L, TACNA);
         Lote lote = Lote.nuevo("Palta", new BigDecimal("1000"), LocalDate.of(2026, 11, 5), "Sur", "dueno.demo",
                 AHORA.minus(Duration.ofDays(1)), LocalDate.of(2026, 11, 6)).conId(1L);

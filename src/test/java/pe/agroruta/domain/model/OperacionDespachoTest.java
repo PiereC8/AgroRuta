@@ -78,7 +78,13 @@ class OperacionDespachoTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "AB", "ABC 123", "ABC-12345", "ab!-123"})
+    @ValueSource(strings = {"abc123", "ABC 123", " abc-123 ", "A-BC123"})
+    void la_misma_placa_escrita_distinto_queda_igual(String placa) {
+        assertThat(Vehiculo.nuevo(1L, placa, new BigDecimal("100")).placaVehiculo()).isEqualTo("ABC-123");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "AB", "ABC-12345", "ab!-123"})
     void rechaza_placas_invalidas(String placa) {
         assertThatThrownBy(() -> Vehiculo.nuevo(1L, placa, new BigDecimal("100")))
                 .isInstanceOf(DominioException.class);

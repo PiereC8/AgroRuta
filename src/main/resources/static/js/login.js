@@ -56,40 +56,38 @@
         return despertando;
     }
 
-    /** Espera a que el servidor responda; si tarda, lo dice en pantalla con los segundos que van. */
+    /** Espera a que el servidor responda; si tarda, lo indica en pantalla con un mensaje y un indicador de carga. */
     async function esperarServidor() {
         const pronto = await Promise.race([despertar(), new Promise((r) => setTimeout(() => r(null), 1200))]);
         if (pronto !== null) {
             return pronto;
         }
-        const inicio = Date.now();
         const aviso = $('aviso');
-        const pintar = () => {
-            aviso.textContent = 'Despertando el servidor… ' + Math.round((Date.now() - inicio) / 1000) + ' s. '
-                + 'Si nadie lo usó en un rato tarda hasta un minuto. No cierres la página: entrarás solo.';
-        };
+        const giro = document.createElement('span');
+        giro.className = 'giro';
+        aviso.replaceChildren(giro, document.createTextNode(' Estableciendo una conexión segura con el sistema. '
+            + 'Puede tardar hasta un minuto; no cierres esta página.'));
         aviso.classList.remove('oculto', 'aviso--error');
         aviso.classList.add('aviso--atencion');
-        pintar();
-        $('entrar').textContent = 'Despertando el servidor…';
-        const reloj = setInterval(pintar, 1000);
+        $('entrar').textContent = 'Conectando…';
         try {
             return await despertar();
         } finally {
-            clearInterval(reloj);
             ocultarAviso();
             $('entrar').textContent = 'Entrando…';
         }
     }
 
     // ---------- Captcha «Desliza la pieza» ----------
-    // Se carga cuando el servidor ya respondió. Cada reto sirve para un solo intento: después de cada «Entrar»
-    // (salga bien o mal) se pide otro.
+    // Se carga cuando el servidor ya respondió (mientras tanto dice «Cargando verificación…»). Al soltar la pieza se
+    // verifica; el pase sirve para un solo «Entrar»: después de cada intento (salga bien o mal) se pide otro reto.
     const captcha = window.Captcha.crear($('captcha'));
 
     despertar().then((listo) => {
         if (listo) {
             captcha.cargar();
+        } else {
+            captcha.error('No se pudo conectar con el sistema. Pulsa «Otro reto» para intentarlo de nuevo.');
         }
     });
 
@@ -139,13 +137,13 @@
         let recargarCaptcha = false;
         try {
             if (!await esperarServidor()) {
-                mostrarAviso('El servidor no respondió en 3 minutos. Revisa tu internet e inténtalo de nuevo.');
+                mostrarAviso('No se pudo conectar con el sistema. Revisa tu conexión a internet e inténtalo de '
+                    + 'nuevo.');
                 return;
             }
-            const reto = captcha.respuesta();
-            if (!reto) {
-                await captcha.cargar();
-                captcha.error('Desliza la pieza hasta que encaje en el hueco y vuelve a pulsar «Entrar».');
+            const pase = await captcha.pase();
+            if (!pase) {
+                captcha.error('Completa la verificación de seguridad: desliza la pieza hasta que encaje en el hueco.');
                 return;
             }
             recargarCaptcha = true;
@@ -156,8 +154,7 @@
                     identificadorNegocio: $('negocio').value.trim(),
                     nombreUsuario: $('usuario').value.trim(),
                     clave: $('clave').value,
-                    idReto: reto.idReto,
-                    posicion: reto.posicion
+                    pase: pase
                 }
             });
             if (respuesta.rolUsuario !== 'DUENO' && respuesta.rolUsuario !== 'OPERADOR') {

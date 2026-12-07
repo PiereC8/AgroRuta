@@ -12,6 +12,8 @@ import pe.agroruta.domain.model.LoteNoEncontradoException;
 import pe.agroruta.domain.port.in.ConsultarLotesUseCase;
 import pe.agroruta.domain.port.out.LoteRepositoryPort;
 import pe.agroruta.domain.port.out.PedidoRepositoryPort;
+import pe.agroruta.domain.port.out.NombresRegistradosPort;
+import pe.agroruta.domain.port.out.NombresRegistradosPort.Campo;
 
 // RFF-05: lista lotes con su stock y muestra el historial de un lote.
 // Cómo: a cada lote le suma los kg comprometidos en pedidos no cancelados.
@@ -19,10 +21,13 @@ public class ConsultarLotesService implements ConsultarLotesUseCase {
 
     private final LoteRepositoryPort lotes;
     private final PedidoRepositoryPort pedidos;
+    private final NombresRegistradosPort nombres;
 
-    public ConsultarLotesService(LoteRepositoryPort lotes, PedidoRepositoryPort pedidos) {
+    public ConsultarLotesService(LoteRepositoryPort lotes, PedidoRepositoryPort pedidos,
+                                 NombresRegistradosPort nombres) {
         this.lotes = lotes;
         this.pedidos = pedidos;
+        this.nombres = nombres;
     }
 
     @Override
@@ -42,6 +47,16 @@ public class ConsultarLotesService implements ConsultarLotesUseCase {
         Lote lote = lotes.buscarPorId(idLote).orElseThrow(() -> new LoteNoEncontradoException(idLote));
         return new LoteConStock(lote,
                 pedidos.kgComprometidosPorLote(List.of(idLote)).getOrDefault(idLote, BigDecimal.ZERO.setScale(3)));
+    }
+
+    @Override
+    public List<String> productos() {
+        return nombres.registrados(Campo.PRODUCTO);
+    }
+
+    @Override
+    public List<String> chacras() {
+        return nombres.registrados(Campo.CHACRA);
     }
 
     @Override

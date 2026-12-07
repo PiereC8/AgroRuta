@@ -13,14 +13,14 @@ public record Lote(Long idLote, String productoLote, BigDecimal cantidadKg, Loca
     public static final BigDecimal MAXIMO_KG = new BigDecimal("9999999.999");
 
     public Lote {
-        if (productoLote == null || productoLote.strip().length() < 2 || productoLote.strip().length() > 80) {
+        productoLote = NombreUnificado.limpio(productoLote);
+        if (productoLote == null || productoLote.length() < 2 || productoLote.length() > 80) {
             throw new DominioException("El producto es obligatorio y tiene de 2 a 80 caracteres");
         }
-        productoLote = productoLote.strip();
-        if (chacraOrigen == null || chacraOrigen.strip().length() < 2 || chacraOrigen.strip().length() > 120) {
+        chacraOrigen = NombreUnificado.limpio(chacraOrigen);
+        if (chacraOrigen == null || chacraOrigen.length() < 2 || chacraOrigen.length() > 120) {
             throw new DominioException("La chacra de origen es obligatoria y tiene de 2 a 120 caracteres");
         }
-        chacraOrigen = chacraOrigen.strip();
         if (cantidadKg == null || cantidadKg.signum() <= 0) {
             throw new DominioException("La cantidad en kg debe ser mayor que cero");
         }

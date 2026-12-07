@@ -18,8 +18,15 @@ class NegocioTest {
         assertThat(negocio.idNegocio()).isNull();
     }
 
+    @Test
+    void el_codigo_se_guarda_en_minusculas_y_sin_espacios() {
+        assertThat(Negocio.nuevo(" Chacra_Demo ", "Demo", Plan.EMPRESA).identificadorNegocio()).isEqualTo("chacra_demo");
+        assertThat(Negocio.normalizar("CHACRA_demo")).isEqualTo("chacra_demo");
+        assertThat(Negocio.normalizar(null)).isNull();
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"", "ab", "Chacra", "1chacra", "chacra-demo", "chacra demo", "x`; DROP DATABASE y; --",
+    @ValueSource(strings = {"", "ab", "1chacra", "chacra-demo", "chacra demo", "x`; DROP DATABASE y; --",
             "a1234567890123456789012345678901"})
     void rechaza_identificadores_invalidos(String identificadorNegocio) {
         assertThatThrownBy(() -> Negocio.nuevo(identificadorNegocio, "Demo", Plan.EMPRESA))

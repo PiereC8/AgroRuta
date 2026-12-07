@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import pe.agroruta.domain.model.Negocio;
 import pe.agroruta.domain.port.in.EntrarConHuellaUseCase;
 import pe.agroruta.domain.port.in.EntrarConHuellaUseCase.OpcionesEntrada;
 import pe.agroruta.domain.port.out.VerificadorHuellaPort.RespuestaEntrada;
@@ -27,14 +28,14 @@ public class HuellaAccesoController {
 
     @PostMapping("/opciones")
     public OpcionesEntrada opciones(@Valid @RequestBody OpcionesSolicitud solicitud) {
-        String negocio = solicitud.identificadorNegocio().strip();
+        String negocio = Negocio.normalizar(solicitud.identificadorNegocio());
         return TenantContext.ejecutarEn(negocio,
                 () -> entrar.opciones(negocio, solicitud.nombreUsuario().strip()));
     }
 
     @PostMapping
     public LoginRespuesta entrar(@Valid @RequestBody EntradaSolicitud solicitud) {
-        String negocio = solicitud.identificadorNegocio().strip();
+        String negocio = Negocio.normalizar(solicitud.identificadorNegocio());
         RespuestaEntrada respuesta = new RespuestaEntrada(solicitud.idCredencial(), solicitud.datosAutenticador(),
                 solicitud.datosCliente(), solicitud.firma());
         return LoginRespuesta.de(TenantContext.ejecutarEn(negocio,

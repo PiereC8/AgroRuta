@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,7 +75,7 @@ class EntregaServiceTest {
 
     @BeforeEach
     void destinosBase() {
-        var admin = new AdministrarDestinosService(destinos, destinos, destinos);
+        var admin = new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of());
         admin.registrarDestino("Mercado Lima", "Lima", false);
         admin.registrarDestino("Mercado Tacna", "Tacna", true);
         montar(ids -> Map.of(1L, Dinero.de("1.20")));
@@ -241,6 +242,6 @@ class EntregaServiceTest {
 
         // Se vendieron 300 de 1000 kg: quedan 700 por vender y el lote queda «Entregado, con saldo».
         assertThat(lotes.buscarPorId(2L).orElseThrow().estadoLote()).isEqualTo(EstadoLote.ENTREGADO);
-        assertThat(new ConsultarLotesService(lotes, pedidos).obtener(2L).kgDisponibles()).isEqualByComparingTo("700");
+        assertThat(new ConsultarLotesService(lotes, pedidos, c -> List.of()).obtener(2L).kgDisponibles()).isEqualByComparingTo("700");
     }
 }

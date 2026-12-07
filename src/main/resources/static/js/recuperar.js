@@ -49,22 +49,22 @@
             $(bien[0] ? 'usuario' : 'negocio').focus();
             return;
         }
-        const reto = captcha.respuesta();
-        if (!reto) {
-            await captcha.cargar();
-            captcha.error('Desliza la pieza hasta que encaje en el hueco y vuelve a pulsar «Enviar enlace».');
-            return;
-        }
         const boton = $('enviar-pedido');
         ocupado(boton, true, 'Enviando…');
+        const pase = await captcha.pase();
+        if (!pase) {
+            ocupado(boton, false, 'Enviar enlace');
+            captcha.error('Completa la verificación de seguridad: desliza la pieza hasta que encaje en el hueco.');
+            return;
+        }
         try {
             const respuesta = await window.Api.pedir('/api/auth/recuperar', {
-                metodo: 'POST', sinRedireccion: true, cuerpo: {...datos, idReto: reto.idReto, posicion: reto.posicion}
+                metodo: 'POST', sinRedireccion: true, cuerpo: {...datos, pase}
             });
             mostrarAviso(respuesta.mensaje, false);
             $('pedir').classList.add('oculto');
         } catch (error) {
-            // El reto ya se usó: se pide otro para el siguiente intento.
+            // El pase ya se usó: se pide otro reto para el siguiente intento.
             await captcha.cargar();
             if (window.Captcha.esError(error)) {
                 captcha.error(error.message);

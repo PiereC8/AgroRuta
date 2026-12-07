@@ -85,9 +85,15 @@ class ReportesServiceTest {
 
     private static FilaEntrega fila(String fechaUtc, String comprador, String producto, String destino,
                                     String ingreso, String flete, String perdida, String merma) {
+        return fila(fechaUtc, (long) comprador.hashCode(), comprador, producto, destino, ingreso, flete, perdida, merma);
+    }
+
+    private static FilaEntrega fila(String fechaUtc, long idComprador, String comprador, String producto,
+                                    String destino, String ingreso, String flete, String perdida, String merma) {
         Dinero ingresoReal = Dinero.de(ingreso);
         Dinero fleteTotal = Dinero.de(flete);
-        return new FilaEntrega(1L, 1L, Instant.parse(fechaUtc), comprador, producto, destino, new BigDecimal("100"),
+        return new FilaEntrega(1L, 1L, Instant.parse(fechaUtc), idComprador, comprador, producto, destino,
+                new BigDecimal("100"),
                 new BigDecimal("90"), new BigDecimal(merma), new BigDecimal("4"), ingresoReal, fleteTotal,
                 ingresoReal.restar(fleteTotal), ingresoReal.restar(fleteTotal).sumar(Dinero.de(perdida)),
                 Dinero.de(perdida), false);
@@ -199,6 +205,22 @@ class ReportesServiceTest {
         assertThat(destinos.get(0).margenPorcentaje()).isEqualByComparingTo("75.0");
         assertThat(compradores).extracting(FilaRanking::nombre).containsExactly("Ana", "Luis");
         assertThat(productos).extracting(FilaRanking::nombre).containsExactly("Palta", "Mango");
+    }
+
+    @Test
+    void el_ranking_de_compradores_no_junta_a_dos_compradores_con_el_mismo_nombre() {
+        reporte.filasPorInicio.put(LocalDate.of(2026, 11, 1), List.of(
+                fila("2026-11-03T15:00:00Z", 7L, "Juan Pérez", "Palta", "Lima", "5000.00", "1000.00", "0.00", "1"),
+                fila("2026-11-04T15:00:00Z", 9L, "Juan Pérez", "Palta", "Lima", "3000.00", "0.00", "0.00", "1"),
+                fila("2026-11-05T15:00:00Z", 7L, "Juan Pérez", "Palta", "Lima", "1000.00", "500.00", "0.00", "1"),
+                fila("2026-11-06T15:00:00Z", 4L, "Ana", "Palta", "Lima", "100.00", "0.00", "0.00", "1")));
+
+        List<FilaRanking> compradores = servicio.ranking(FiltroReporte.esteMes(LocalDate.of(2026, 11, 7)),
+                Dimension.COMPRADOR);
+
+        assertThat(compradores).extracting(FilaRanking::nombre)
+                .containsExactly("Juan Pérez (comprador 7)", "Juan Pérez (comprador 9)", "Ana");
+        assertThat(compradores.get(0).entregas()).isEqualTo(2);
     }
 
     @Test

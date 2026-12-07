@@ -25,13 +25,23 @@ class AlmacenTemporal<T> {
     }
 
     void guardar(T dato, Instant ahora) {
+        hacerLugar(ahora);
+        datos.put(clave.apply(dato), dato);
+    }
+
+    /** Lo guarda solo si no estaba. Devuelve false si ya estaba (por ejemplo, algo que ya se usó). */
+    boolean guardarNuevo(T dato, Instant ahora) {
+        hacerLugar(ahora);
+        return datos.putIfAbsent(clave.apply(dato), dato) == null;
+    }
+
+    private void hacerLugar(Instant ahora) {
         if (datos.size() >= MAXIMO) {
             datos.values().removeIf(d -> !ahora.isBefore(vence.apply(d)));
         }
         if (datos.size() >= MAXIMO) {
             throw new IllegalStateException("Demasiados pendientes en memoria");
         }
-        datos.put(clave.apply(dato), dato);
     }
 
     Optional<T> tomar(String id) {

@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,7 +65,7 @@ class CorreccionesServiceTest {
 
     @BeforeEach
     void preparar() {
-        var admin = new AdministrarDestinosService(destinos, destinos, destinos);
+        var admin = new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of());
         admin.registrarDestino("Mercado Lima", "Lima", false);
         Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
@@ -111,7 +112,7 @@ class CorreccionesServiceTest {
         assertThat(pedidos.buscarPorId(1L).orElseThrow().estadoPedido()).isEqualTo(EstadoPedido.PENDIENTE);
         // La mercadería no se vende dos veces: el pedido sigue pendiente y conserva sus kg reservados en el lote.
         assertThat(lotes.buscarPorId(1L).orElseThrow().estadoLote()).isEqualTo(EstadoLote.RESERVADO);
-        assertThat(new ConsultarLotesService(lotes, pedidos).obtener(1L).kgDisponibles()).isEqualByComparingTo("0");
+        assertThat(new ConsultarLotesService(lotes, pedidos, c -> List.of()).obtener(1L).kgDisponibles()).isEqualByComparingTo("0");
         assertThat(lotes.eventos).extracting(EventoLote::tipoEvento).contains(TipoEventoLote.CANCELACION);
         assertThat(enlaces.buscarVigentePorHash("hash:c", AHORA)).isEmpty();
         assertThat(enlaces.buscarVigentePorHash("hash:b", AHORA)).isEmpty();

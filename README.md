@@ -80,11 +80,22 @@ El PDF del comprobante lo arma AgroRuta (botón «Descargar PDF» en Pagos y en 
 
 Limitaciones: el proveedor deja el XML en un enlace abierto, así que solo deben usarse datos de prueba. Para producción harían falta un RUC, un usuario SOL secundario, un certificado digital y un acuerdo con el proveedor.
 
+### Datos escritos a mano
+
+Varios datos se escriben a mano y podrían quedar repetidos escritos de otra forma. El sistema los guarda siempre igual:
+
+- **Producto y chacra de origen**: si ya existe uno que solo cambia en mayúsculas, tildes o espacios («palta hass», «PALTA  Hass»), se usa el que ya estaba («Palta Hass»). Uno nuevo se guarda sin espacios de más y con la primera letra en mayúscula. Al registrar un lote, los campos Producto y Chacra sugieren los que ya existen (`GET /api/lotes/productos` y `GET /api/lotes/chacras`); el precio de un destino usa la misma lista de productos.
+- **Placa**: en mayúsculas y con guion («abc123» y «ABC 123» se guardan «ABC-123»), así la placa única no deja registrar dos veces el mismo vehículo.
+- **Destino**: un solo espacio entre palabras en el nombre y la ciudad («Mercado  Lima» es el mismo destino que «Mercado Lima»).
+- **Código del negocio**: al entrar, recuperar la contraseña o entrar con huella se pasa a minúsculas («Chacra_Demo» entra a `chacra_demo`), porque la base de cada negocio se llama con ese código y en Linux MySQL distingue mayúsculas.
+
+En Reportes, el ranking por comprador agrupa por comprador (no por nombre): dos compradores que se llaman igual salen por separado, con su número. Las migraciones `V30__unificar_productos.sql` y `V31__unificar_chacras_placas_y_destinos.sql` arreglaron lo que ya estaba guardado; si al arreglar una placa o un destino quedaba igual a otro, esa fila se dejó como estaba.
+
 ### Entrar con huella digital
 
 Las personas del negocio pueden entrar con la huella de su laptop (Windows Hello) o de su celular, además de con su contraseña. Usa el estándar WebAuthn (passkeys): la huella nunca sale del equipo; el equipo firma un desafío y AgroRuta revisa la firma con la llave pública que guardó (tabla `credencial_huella`, biblioteca webauthn4j).
 
-1. El Dueño abre **Equipo** en el equipo de la persona y pulsa «Huella» en su fila; la persona pone su dedo.
+1. El Dueño abre **Equipo** en el equipo de la persona y pulsa «Agregar huella» en su fila; la persona pone su dedo. Si ese equipo no tiene Windows Hello activado, el botón explica cómo activarlo.
 2. Al entrar, la persona escribe el negocio y su usuario y pulsa «Entrar con huella».
 
 Entrar con huella respeta el bloqueo y la sesión única, y no pide el código por correo del Dueño (la huella ya es el segundo factor). Las huellas quedan ligadas al dominio de la página: `HUELLA_ORIGENES` (por defecto `URL_PUBLICA` o `http://localhost:8080`). Solo funciona con https o en localhost. Ojo: Windows Hello no distingue qué dedo es; cualquier huella dada de alta en esa cuenta de Windows puede entrar, por eso conviene registrar a cada persona en su propio equipo.
@@ -94,9 +105,9 @@ Entrar con huella respeta el bloqueo y la sesión única, y no pide el código p
 Para entrar con contraseña y para pedir el enlace de «¿Olvidaste tu contraseña?» hay que resolver un captcha propio, sin servicios de terceros: una vista aérea de parcelas con un hueco en forma de pieza de rompecabezas. La persona desliza la pieza con el control de abajo (mouse, dedo o flechas del teclado) hasta que encaje.
 
 - `POST /api/auth/captcha` da un reto: el fondo y la pieza en PNG (dibujados en el servidor con Java2D: parcelas con surcos, camino y árboles al azar), la altura de la pieza y las medidas. La posición del hueco nunca sale del servidor como dato: solo está dibujada. Hay además un hueco falso, más tenue y a otra altura, para despistar a los programas.
-- El login y `/api/auth/recuperar` reciben `idReto` y `posicion` (píxeles desde la izquierda). Se aceptan 4 píxeles de error; al azar se acierta menos de 1 de cada 20. Cada reto sirve una sola vez y vence a los 3 minutos; si falla, responde 400 y la página pide otro.
-- Se revisa antes de la contraseña, así que un intento con el captcha mal no cuenta para el bloqueo de la cuenta. El administrador de la plataforma (sin negocio) no lo pide, y tampoco «Entrar con huella».
-- Los retos viven en memoria (como los desafíos de huella): si el servidor se reinicia, la página pide uno nuevo.
+- Al soltar la pieza, la página llama a `POST /api/auth/captcha/verificar` con `idReto` y `posicion` (píxeles desde la izquierda). Se aceptan 4 píxeles de error; al azar se acierta menos de 1 de cada 20. Si encaja, la página muestra «Verificación completada» y recibe un `pase`; si no, responde 400 y la página carga otro reto. Cada reto sirve para un solo intento y vence a los 3 minutos.
+- El login y `/api/auth/recuperar` reciben el `pase`, que sirve una sola vez y vence a los 3 minutos (antes de eso la página prepara otro reto). Se revisa antes de la contraseña, así que un intento sin captcha no cuenta para el bloqueo de la cuenta. El administrador de la plataforma (sin negocio) no lo pide, y tampoco «Entrar con huella».
+- Los retos y los pases van sellados con AES-256-GCM (clave derivada de `JWT_SECRETO`): el navegador no puede leerlos ni inventarlos, y siguen sirviendo aunque el servidor se reinicie (Render lo duerme tras 15 minutos sin uso). En memoria solo se recuerdan los ya usados, para que no se repitan.
 
 Por esto `despliegue/cargar_demo.py` ya no puede entrar como Dueño u Operador por la API (no resuelve el captcha); los datos de demostración que ya están cargados no cambian.
 
@@ -136,4 +147,8 @@ La carpeta `despliegue/` tiene lo necesario para un VPS Ubuntu, sin contenedores
 1. En el VPS, como root, una sola vez: `bash instalar.sh tu-dominio`. Instala Java 21, MySQL 8 y Nginx, crea la base y su usuario (bases con sufijo `_prod`), genera las claves en `/opt/agroruta/.env` y activa el firewall. La clave del administrador queda en `/root/agroruta-admin.txt`.
 2. Desde la PC, para cada versión nueva: `bash despliegue/desplegar.sh root@IP`. Compila, sube el `.jar` y reinicia el servicio.
 3. HTTPS: `certbot --nginx -d tu-dominio --redirect` (el certificado se renueva solo).
+
+### Mantener despierta la aplicación en Render
+
+El plan gratuito de Render duerme la aplicación tras 15 minutos sin uso y la primera visita espera hasta dos minutos. Para evitarlo, el VPS la llama cada 10 minutos con un temporizador de systemd (`despliegue/agroruta-despierto.service` y `.timer`, copiados a `/etc/systemd/system/` y activados con `systemctl enable --now agroruta-despierto.timer`). Una aplicación encendida todo el mes usa unas 744 de las 750 horas gratuitas de Render. Si aun así tarda, el login muestra «Estableciendo una conexión segura con el sistema» y entra solo cuando responde.
 

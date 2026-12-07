@@ -315,6 +315,18 @@ window.Ui = (function () {
                 const error = el('span', 'campo__error oculto');
                 error.id = idEntrada + '-error';
                 caja2.append(etiquetaCampo, entrada);
+                // Sugerencias: lista para elegir mientras se escribe, sin impedir escribir algo nuevo.
+                if (campo.sugerencias && campo.sugerencias.length) {
+                    const lista = el('datalist');
+                    lista.id = idEntrada + '-sugerencias';
+                    for (const opcion of campo.sugerencias) {
+                        const item = el('option');
+                        item.value = opcion;
+                        lista.append(item);
+                    }
+                    entrada.setAttribute('list', lista.id);
+                    caja2.append(lista);
+                }
                 if (campo.accion) {
                     // Botón junto al campo. Recibe las partes del formulario y devuelve el texto del resultado.
                     const salida = el('p', 'campo__ayuda');

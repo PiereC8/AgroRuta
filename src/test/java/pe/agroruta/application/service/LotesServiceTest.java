@@ -21,6 +21,8 @@ import pe.agroruta.domain.model.LoteNoEncontradoException;
 import pe.agroruta.domain.model.TipoEventoLote;
 import pe.agroruta.domain.port.in.RegistrarLoteUseCase.Comando;
 import pe.agroruta.domain.port.out.LoteRepositoryPort;
+import pe.agroruta.domain.port.out.NombresRegistradosPort;
+import pe.agroruta.domain.port.out.NombresRegistradosPort.Campo;
 
 class LotesServiceTest {
 
@@ -74,8 +76,12 @@ class LotesServiceTest {
     }
 
     private final LotesEnMemoria repositorio = new LotesEnMemoria();
-    private final RegistrarLoteService registrar = new RegistrarLoteService(repositorio, RELOJ);
-    private final ConsultarLotesService consultar = new ConsultarLotesService(repositorio, new Falsos.PedidosEnMemoria());
+    private final List<String> productos = new ArrayList<>();
+    private final List<String> chacras = new ArrayList<>();
+    private final NombresRegistradosPort nombres = campo -> campo == Campo.PRODUCTO ? productos : chacras;
+    private final RegistrarLoteService registrar = new RegistrarLoteService(repositorio, nombres, RELOJ);
+    private final ConsultarLotesService consultar =
+            new ConsultarLotesService(repositorio, new Falsos.PedidosEnMemoria(), nombres);
 
     private Comando comando(LocalDate cosecha) {
         return new Comando("Palta Hass", new BigDecimal("1250.5"), cosecha, "Chacra Sur", "operador.demo");
@@ -90,6 +96,37 @@ class LotesServiceTest {
         assertThat(evento.tipoEvento()).isEqualTo(TipoEventoLote.REGISTRO);
         assertThat(evento.usuarioEvento()).isEqualTo("operador.demo");
         assertThat(evento.descripcionEvento()).contains("1250.500 kg", "Palta Hass");
+    }
+
+    @Test
+    void usa_el_nombre_del_producto_ya_registrado_aunque_se_escriba_distinto() {
+        productos.add("Palta Hass");
+
+        Lote lote = registrar.registrar(new Comando("  palta   HASS ", new BigDecimal("10"),
+                LocalDate.of(2026, 11, 5), "Chacra Sur", "operador.demo"));
+
+        assertThat(lote.productoLote()).isEqualTo("Palta Hass");
+    }
+
+    @Test
+    void usa_el_nombre_de_la_chacra_ya_registrada_aunque_se_escriba_distinto() {
+        chacras.add("Chacra Sur");
+
+        Lote lote = registrar.registrar(new Comando("Palta Hass", new BigDecimal("10"),
+                LocalDate.of(2026, 11, 5), "chacra  SUR", "operador.demo"));
+
+        assertThat(lote.chacraOrigen()).isEqualTo("Chacra Sur");
+        assertThat(consultar.chacras()).containsExactly("Chacra Sur");
+    }
+
+    @Test
+    void un_producto_nuevo_se_guarda_limpio_y_con_mayuscula_inicial() {
+        Lote lote = registrar.registrar(new Comando(" mango   kent", new BigDecimal("10"),
+                LocalDate.of(2026, 11, 5), "Chacra Sur", "operador.demo"));
+
+        assertThat(lote.productoLote()).isEqualTo("Mango kent");
+        productos.add("Mango kent");
+        assertThat(consultar.productos()).containsExactly("Mango kent");
     }
 
     @Test

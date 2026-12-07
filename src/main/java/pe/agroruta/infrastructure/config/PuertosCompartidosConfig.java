@@ -29,7 +29,7 @@ import pe.agroruta.infrastructure.adapter.out.persistence.BoletaSunatJdbcAdapter
 import pe.agroruta.infrastructure.adapter.out.persistence.CredencialHuellaJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.seguridad.DesafiosHuellaEnMemoria;
 import pe.agroruta.infrastructure.adapter.out.seguridad.DibujoCaptchaPng;
-import pe.agroruta.infrastructure.adapter.out.seguridad.RetosCaptchaEnMemoria;
+import pe.agroruta.infrastructure.adapter.out.seguridad.RetosCaptchaSellados;
 import pe.agroruta.infrastructure.adapter.out.persistence.ComprobanteJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.ConstanciaConsentimientoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CondicionesDestinoJdbcAdapter;
@@ -41,6 +41,7 @@ import pe.agroruta.infrastructure.adapter.out.persistence.EnvioJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.EquipoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.LiquidacionJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.LoteJdbcAdapter;
+import pe.agroruta.infrastructure.adapter.out.persistence.NombresRegistradosJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.NegocioJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.NotificacionJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.PagoJdbcAdapter;
@@ -110,6 +111,11 @@ public class PuertosCompartidosConfig {
     LoteRepositoryPort loteRepositoryPort(@Qualifier("negociosDataSource") DataSource negocios,
             @Qualifier("transaccionesNegocios") PlatformTransactionManager transacciones) {
         return new LoteJdbcAdapter(negocios, transacciones);
+    }
+
+    @Bean
+    NombresRegistradosPort nombresRegistradosPort(@Qualifier("negociosDataSource") DataSource negocios) {
+        return new NombresRegistradosJdbcAdapter(negocios);
     }
 
     @Bean
@@ -250,8 +256,9 @@ public class PuertosCompartidosConfig {
     }
 
     @Bean
-    RetoCaptchaPort retoCaptchaPort() {
-        return new RetosCaptchaEnMemoria();
+    RetoCaptchaPort retoCaptchaPort(@Value("${agroruta.jwt.secreto}") String secreto) {
+        // Clave propia del captcha, distinta de la de los enlaces aunque salga del mismo secreto.
+        return new RetosCaptchaSellados(new CifradoAesAdapter(secreto + "|captcha"));
     }
 
     @Bean

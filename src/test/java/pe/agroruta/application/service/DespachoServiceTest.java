@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,7 @@ class DespachoServiceTest {
         gestionarPedidos = new GestionarPedidosService(pedidos, compradores, lotes, destinos, envios, transaccion, RELOJ);
         despacho = new DespacharEnvioService(pedidos, lotes, transporte, envios, transaccion, RELOJ);
 
-        new AdministrarDestinosService(destinos, destinos, destinos).registrarDestino("Mercado Lima", "Lima", false);
+        new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of()).registrarDestino("Mercado Lima", "Lima", false);
         Falsos.compradores(compradores).registrar("Mercado Central SAC", TipoComprador.MERCADO,
                 "20123456789", "987654321", "Lima");
         var admin = new AdministrarTransporteService(transporte);
@@ -95,7 +96,7 @@ class DespachoServiceTest {
         assertThat(primero.cantidadKg()).isEqualByComparingTo("400");
         assertThat(segundo.cantidadKg()).isEqualByComparingTo("350.5");
         assertThat(lotes.buscarPorId(1L).orElseThrow().estadoLote()).isEqualTo(EstadoLote.RESERVADO);
-        var consulta = new ConsultarLotesService(lotes, pedidos).obtener(1L);
+        var consulta = new ConsultarLotesService(lotes, pedidos, c -> List.of()).obtener(1L);
         assertThat(consulta.kgComprometidos()).isEqualByComparingTo("750.5");
         assertThat(consulta.kgDisponibles()).isEqualByComparingTo("249.5");
         assertThat(lotes.eventos.get(lotes.eventos.size() - 1).descripcionEvento())
@@ -142,11 +143,11 @@ class DespachoServiceTest {
 
         cancelar.cancelarPedido(1L, "operador.demo");
 
-        var consulta = new ConsultarLotesService(lotes, pedidos).obtener(1L);
+        var consulta = new ConsultarLotesService(lotes, pedidos, c -> List.of()).obtener(1L);
         assertThat(consulta.kgDisponibles()).isEqualByComparingTo("400");
         assertThat(lotes.buscarPorId(1L).orElseThrow().estadoLote()).isEqualTo(EstadoLote.RESERVADO);
         cancelar.cancelarPedido(2L, "operador.demo");
-        assertThat(new ConsultarLotesService(lotes, pedidos).obtener(1L).kgDisponibles()).isEqualByComparingTo("1000");
+        assertThat(new ConsultarLotesService(lotes, pedidos, c -> List.of()).obtener(1L).kgDisponibles()).isEqualByComparingTo("1000");
         assertThat(lotes.buscarPorId(1L).orElseThrow().estadoLote()).isEqualTo(EstadoLote.REGISTRADO);
     }
 

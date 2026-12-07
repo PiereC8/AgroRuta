@@ -31,8 +31,9 @@ import pe.agroruta.infrastructure.adapter.out.http.ClienteHttp;
 public class CatalogosConfig {
 
     @Bean
-    RegistrarLoteUseCase registrarLoteUseCase(LoteRepositoryPort lotes, Clock reloj) {
-        return new RegistrarLoteService(lotes, reloj);
+    RegistrarLoteUseCase registrarLoteUseCase(LoteRepositoryPort lotes, NombresRegistradosPort nombres,
+                                              Clock reloj) {
+        return new RegistrarLoteService(lotes, nombres, reloj);
     }
 
     @Bean
@@ -46,8 +47,9 @@ public class CatalogosConfig {
     }
 
     @Bean
-    ConsultarLotesUseCase consultarLotesUseCase(LoteRepositoryPort lotes, PedidoRepositoryPort pedidos) {
-        return new ConsultarLotesService(lotes, pedidos);
+    ConsultarLotesUseCase consultarLotesUseCase(LoteRepositoryPort lotes, PedidoRepositoryPort pedidos,
+                                                NombresRegistradosPort nombres) {
+        return new ConsultarLotesService(lotes, pedidos, nombres);
     }
 
     @Bean
@@ -60,8 +62,9 @@ public class CatalogosConfig {
     @Bean
     AdministrarDestinosUseCase administrarDestinosUseCase(DestinoRepositoryPort destinos,
                                                           PreciosDestinoPort precios,
-                                                          UbicacionDestinoPort ubicaciones) {
-        return new AdministrarDestinosService(destinos, precios, ubicaciones);
+                                                          UbicacionDestinoPort ubicaciones,
+                                                          NombresRegistradosPort nombres) {
+        return new AdministrarDestinosService(destinos, precios, ubicaciones, nombres);
     }
 
     @Bean
