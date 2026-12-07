@@ -72,7 +72,7 @@ class EnsamblajeCompletoTest {
             assertThat(ctx).hasNotFailed();
             String[] casosDeUso = new File("src/main/java/pe/agroruta/domain/port/in")
                     .list((dir, nombre) -> nombre.endsWith(".java"));
-            assertThat(casosDeUso).hasSize(47);
+            assertThat(casosDeUso).hasSize(49);
             for (String archivo : casosDeUso) {
                 Class<?> tipo = Class.forName(PAQUETE_CASOS_DE_USO + "." + archivo.replace(".java", ""));
                 assertThat(ctx.getBeansOfType(tipo)).as(tipo.getSimpleName()).hasSize(1);

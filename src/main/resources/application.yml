@@ -14,6 +14,10 @@ agroruta:
     url-publica: ${URL_PUBLICA:}
     # Orígenes que pueden abrir el WebSocket cuando las páginas se sirven desde otro sitio (separados por coma).
     origenes-websocket: ${ORIGENES_WEBSOCKET:}
+  huella:
+    # Direcciones donde se abren las páginas, separadas por coma; las huellas quedan ligadas al dominio de la
+    # primera (en producción, https://agroruta.vercel.app). Vacío: la dirección pública o localhost:8080.
+    origenes: ${HUELLA_ORIGENES:${URL_PUBLICA:http://localhost:8080}}
   cache:
     tarifas-segundos: ${CACHE_TARIFAS_SEGUNDOS:300}
   resiliencia:

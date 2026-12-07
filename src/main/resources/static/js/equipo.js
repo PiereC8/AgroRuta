@@ -115,16 +115,89 @@
         }
     }
 
+    // Huella digital: se registra en el equipo donde está abierta esta pantalla (la persona pone su dedo aquí).
+    let huellaDisponible = false;
+    let huellasPorPersona = new Map();
+
+    function huellaDe(m) {
+        const suyas = huellasPorPersona.get(m.idUsuario) || [];
+        if (suyas.length === 0) {
+            return window.Ui.etiqueta('Sin huella', 'neutro');
+        }
+        return window.Ui.etiqueta(suyas.length === 1 ? '1 equipo' : suyas.length + ' equipos', '');
+    }
+
+    async function registrarHuella(m) {
+        const suyas = huellasPorPersona.get(m.idUsuario) || [];
+        const registradas = suyas.length === 0 ? 'Todavía no tiene equipos con huella.'
+            : 'Ya tiene: ' + suyas.map((h) => h.nombreEquipo).join(', ') + '.';
+        const listo = await window.Ui.panel({
+            titulo: 'Huella de ' + m.nombreUsuario,
+            texto: m.nombreUsuario + ' debe estar frente a este equipo: al continuar, Windows pedirá su huella '
+                + '(o su rostro o PIN de Windows Hello). La huella no sale del equipo; AgroRuta solo guarda una '
+                + 'llave para reconocerlo. Cualquier huella dada de alta en la cuenta de Windows de este equipo '
+                + 'podrá entrar como ' + m.nombreUsuario + ', así que usa el equipo propio de esa persona. '
+                + registradas,
+            textoEnviar: 'Poner el dedo',
+            campos: [
+                {id: 'nombreEquipo', etiqueta: 'Nombre de este equipo', tipo: 'texto', requerido: true,
+                    valor: window.Huella.nombreSugerido(), ayuda: 'Para reconocerlo en la lista, por ejemplo «Laptop de Ana».',
+                    validar: (v) => v.length <= 60 ? null : 'Usa como máximo 60 caracteres.'}
+            ],
+            enviar: async (v) => {
+                const opciones = await window.Api.pedir('/api/equipo/' + m.idUsuario + '/huellas/opciones',
+                    {metodo: 'POST'});
+                const respuesta = await window.Huella.registrar(opciones);
+                return window.Api.pedir('/api/equipo/huellas', {
+                    metodo: 'POST',
+                    cuerpo: {idDesafio: opciones.idDesafio, nombreEquipo: v.nombreEquipo, ...respuesta}
+                });
+            }
+        });
+        if (listo) {
+            window.Ui.aviso('Huella registrada para ' + m.nombreUsuario);
+            cargarPersonas();
+        }
+    }
+
+    async function quitarHuella(m) {
+        const suyas = huellasPorPersona.get(m.idUsuario) || [];
+        const listo = await window.Ui.panel({
+            titulo: 'Quitar huella de ' + m.nombreUsuario,
+            texto: 'Ese equipo ya no podrá entrar con huella. ' + m.nombreUsuario
+                + ' sigue pudiendo entrar con su contraseña.',
+            textoEnviar: 'Quitar',
+            campos: [
+                {id: 'idHuella', etiqueta: 'Equipo', tipo: 'select', requerido: true,
+                    valor: suyas.length === 1 ? String(suyas[0].idHuella) : '',
+                    opciones: suyas.map((h) => ({valor: String(h.idHuella), texto: h.nombreEquipo
+                        + (h.ultimoUso ? ' (último uso ' + window.Ui.fecha(h.ultimoUso) + ')' : ' (sin usar)')}))}
+            ],
+            enviar: (v) => window.Api.pedir('/api/equipo/huellas/' + v.idHuella, {metodo: 'DELETE'})
+                .then(() => true)
+        });
+        if (listo) {
+            window.Ui.aviso('Huella quitada');
+            cargarPersonas();
+        }
+    }
+
     async function cargarPersonas() {
         window.Ui.errorDePagina('');
         try {
-            const personas = await window.Api.pedir('/api/equipo');
+            const [personas, huellas] = await Promise.all([
+                window.Api.pedir('/api/equipo'), window.Api.pedir('/api/equipo/huellas')]);
+            huellasPorPersona = new Map();
+            for (const h of huellas) {
+                huellasPorPersona.set(h.idUsuario, [...(huellasPorPersona.get(h.idUsuario) || []), h]);
+            }
             const yo = (window.Api.usuario() || {}).nombreUsuario;
             window.Ui.tabla($('lista-personas'), [
                 {titulo: 'Usuario', clase: 'largo', valor: (m) => m.nombreUsuario},
                 {titulo: 'Rol', valor: (m) => ROLES[m.rolUsuario] || m.rolUsuario},
                 {titulo: 'Correo', clase: 'largo', valor: (m) => m.correo},
                 {titulo: 'Avisos', valor: avisosDe},
+                {titulo: 'Huella', valor: huellaDe},
                 {titulo: 'Estado', valor: (m) => window.Ui.etiqueta(m.usuarioActivo ? 'Activo' : 'Desactivado',
                     m.usuarioActivo ? '' : 'neutro')}
             ], personas, {
@@ -133,6 +206,12 @@
                     const botones = [window.Ui.boton('Correo', 'boton-secundario', () => cambiarCorreo(m))];
                     if (m.rolUsuario === 'OPERADOR') {
                         botones.push(window.Ui.boton('Clave', 'boton-secundario', () => restablecerClave(m)));
+                    }
+                    if (huellaDisponible && m.usuarioActivo) {
+                        botones.push(window.Ui.boton('Huella', 'boton-secundario', () => registrarHuella(m)));
+                    }
+                    if ((huellasPorPersona.get(m.idUsuario) || []).length > 0) {
+                        botones.push(window.Ui.boton('Quitar huella', 'boton-secundario', () => quitarHuella(m)));
                     }
                     if (m.nombreUsuario !== yo) {
                         botones.push(window.Ui.boton(m.usuarioActivo ? 'Desactivar' : 'Activar', 'boton-secundario',
@@ -183,6 +262,14 @@
             cargarCorreos();
         }
     }
+
+    // Si este equipo no tiene lector de huella ni Windows Hello, no se ofrece registrar (sí quitar).
+    window.Huella.disponible().then((si) => {
+        huellaDisponible = si;
+        if (si && !$('personas').classList.contains('oculto')) {
+            cargarPersonas();
+        }
+    });
 
     window.Ui.pestanas($('pestanas'), [
         {texto: 'Personas', vista: $('personas'), alActivar: cargarPersonas},

@@ -11,11 +11,12 @@ Proyecto del curso Programación III (UPT).
 - Pedidos y envíos: despacho, salida en ruta y entrega con cantidad recibida, merma y rechazo.
 - Liquidación automática de cada entrega (ingreso real, flete y ganancia real).
 - Seguimiento en vivo: el conductor comparte su ubicación desde el celular y el comprador ve el mapa con un enlace.
-- Cobro con tarjeta o PayPal en modo de pruebas, y boleta o factura electrónica.
+- Cobro con Mercado Pago o, en modo de pruebas, con tarjeta, PayPal o código PagoEfectivo simulados; boleta o factura electrónica, y registro de la boleta emitida a mano en SUNAT.
 - Panel de inicio con ganancia del mes, envíos en curso, merma y cobros pendientes.
 - Código QR en los enlaces del conductor y del comprador, para abrirlos desde el celular sin escribir nada.
 - Reportes del Dueño: ganancia, comparación con el período anterior (con el motivo del cambio), gráfico, rankings por destino, producto y comprador, filtros por período, producto y destino, y descarga en CSV o PDF.
 - Equipo y avisos por correo: el Dueño pone el correo de cada persona y recibe avisos de pérdidas, merma alta, pagos, comprobantes con problemas, cobros vencidos y un resumen semanal; el Operador recibe las alertas de los envíos.
+- Entrada con huella digital (Windows Hello o celular), registrada por el Dueño en Equipo.
 - Un negocio por base de datos (multi-tenant) y dos roles: Dueño y Operador.
 
 ## Tecnologías
@@ -55,6 +56,22 @@ Necesitas Java 21 y una base de datos MySQL 8.
 
 Si no configuras las llaves de Mercado Pago, el sistema usa un pago simulado, y los comprobantes también se simulan, así que se puede probar todo sin cuentas externas.
 
+### Pago con código PagoEfectivo (simulado)
+
+En el modo simulado, la página de pago del comprador ofrece «PagoEfectivo» además de tarjeta y PayPal. Al elegirlo, el sistema genera un código de pago (CIP) de 12 dígitos que vence a las 48 horas y el pago queda pendiente. Si el comprador vuelve a abrir la página, sigue viendo el código y su vencimiento. Mientras haya un código vigente no se puede generar otro.
+
+Como no hay un agente ni un banco reales, la página tiene el botón «Simular pago en agente (solo demostración)» (`POST /api/publico/pago/simular-agente`). Ese botón aprueba el pago, deja el pedido pagado y emite el comprobante simulado. Es solo una simulación porque PagoEfectivo pide RUC para afiliarse; con las llaves de Mercado Pago configuradas, esta opción no aparece.
+
+### Boleta emitida a mano en SUNAT
+
+Si el negocio emite sus boletas por su cuenta en SUNAT (SOL), por ejemplo porque está en el Nuevo RUS y no tiene certificado digital, puede guardarlas en AgroRuta:
+
+1. En **Pagos**, abre «Ver comprobante» en un pago aprobado.
+2. En la parte «Boleta de SUNAT», escribe la serie (4 letras o números, por ejemplo `EB01`), el número y la fecha de emisión, y adjunta el PDF descargado de SUNAT (hasta 2 MB).
+3. La columna «Boleta SUNAT» muestra el número; los pagos aprobados que aún no la tienen dicen «Falta».
+
+El comprador ve el número en su página de pago y puede descargar el PDF. Cada pago tiene una sola boleta y no se puede repetir la misma serie y número. AgroRuta no se conecta con SUNAT para esto: no pide la clave SOL ni un certificado, solo guarda el PDF (tabla `boleta_sunat`). El comprobante simulado del sistema se mantiene igual.
+
 ### Comprobantes en el ambiente beta de SUNAT
 
 Con `COMPROBANTES_PROVEEDOR=facturaciondirecta` en el `.env`, cada boleta o factura se envía al ambiente beta de SUNAT mediante la API de facturaciondirecta.com. La API arma el XML UBL 2.1, lo firma, lo envía y devuelve la constancia (CDR), el XML y un PDF. La beta no tiene validez tributaria y no pide RUC propio ni certificado digital; se puede usar el RUC de prueba `20000000001` (los datos del emisor van en las variables `EMISOR_*`). El producto se declara exonerado del IGV, porque se trata de productos agrícolas en estado natural.
@@ -62,6 +79,15 @@ Con `COMPROBANTES_PROVEEDOR=facturaciondirecta` en el `.env`, cada boleta o fact
 El PDF del comprobante lo arma AgroRuta (botón «Descargar PDF» en Pagos y en la página de pago del comprador), con los mismos datos que se enviaron a SUNAT; no se usa el PDF del proveedor porque suma el IGV a la línea exonerada y lleva la marca de otra empresa. Solo se descarga si SUNAT aceptó el comprobante.
 
 Limitaciones: el proveedor deja el XML en un enlace abierto, así que solo deben usarse datos de prueba. Para producción harían falta un RUC, un usuario SOL secundario, un certificado digital y un acuerdo con el proveedor.
+
+### Entrar con huella digital
+
+Las personas del negocio pueden entrar con la huella de su laptop (Windows Hello) o de su celular, además de con su contraseña. Usa el estándar WebAuthn (passkeys): la huella nunca sale del equipo; el equipo firma un desafío y AgroRuta revisa la firma con la llave pública que guardó (tabla `credencial_huella`, biblioteca webauthn4j).
+
+1. El Dueño abre **Equipo** en el equipo de la persona y pulsa «Huella» en su fila; la persona pone su dedo.
+2. Al entrar, la persona escribe el negocio y su usuario y pulsa «Entrar con huella».
+
+Entrar con huella respeta el bloqueo y la sesión única, y no pide el código por correo del Dueño (la huella ya es el segundo factor). Las huellas quedan ligadas al dominio de la página: `HUELLA_ORIGENES` (por defecto `URL_PUBLICA` o `http://localhost:8080`). Solo funciona con https o en localhost. Ojo: Windows Hello no distingue qué dedo es; cualquier huella dada de alta en esa cuenta de Windows puede entrar, por eso conviene registrar a cada persona en su propio equipo.
 
 ### Correo de los avisos
 

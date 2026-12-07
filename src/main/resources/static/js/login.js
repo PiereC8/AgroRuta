@@ -161,6 +161,49 @@
         }
     }
 
+    // ---------- Entrar con huella ----------
+    // Pide el negocio y el usuario (no la contraseña); Windows Hello pide el dedo y firma el desafío del servidor.
+    async function entrarConHuella() {
+        ocultarAviso();
+        const fallos = CAMPOS.filter((campo) => campo.id !== 'clave' && !revisar(campo));
+        marcarError(CAMPOS[2], null);
+        if (fallos.length > 0) {
+            $(fallos[0].id).focus();
+            return;
+        }
+        const boton = $('entrar-huella');
+        boton.disabled = true;
+        boton.textContent = 'Esperando tu huella…';
+        try {
+            if (!await esperarServidor()) {
+                mostrarAviso('El servidor no respondió en 3 minutos. Revisa tu internet e inténtalo de nuevo.');
+                return;
+            }
+            const identificadorNegocio = $('negocio').value.trim();
+            const opciones = await window.Api.pedir('/api/auth/huella/opciones', {
+                metodo: 'POST', sinRedireccion: true,
+                cuerpo: {identificadorNegocio, nombreUsuario: $('usuario').value.trim()}
+            });
+            const firma = await window.Huella.firmar(opciones);
+            const respuesta = await window.Api.pedir('/api/auth/huella', {
+                metodo: 'POST', sinRedireccion: true,
+                cuerpo: {identificadorNegocio, idDesafio: opciones.idDesafio, ...firma}
+            });
+            entrarConSesion(respuesta);
+        } catch (error) {
+            mostrarAviso(error.message);
+        } finally {
+            boton.disabled = false;
+            boton.textContent = 'Entrar con huella';
+            $('entrar').textContent = 'Entrar';
+        }
+    }
+
+    window.Huella.disponible().then((si) => {
+        $('entrar-huella').classList.toggle('oculto', !si);
+    });
+    $('entrar-huella').addEventListener('click', entrarConHuella);
+
     function entrarConSesion(respuesta) {
         window.Api.guardarSesion(respuesta.token, {
             nombreUsuario: $('usuario').value.trim(),

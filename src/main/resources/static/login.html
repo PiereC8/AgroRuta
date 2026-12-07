@@ -55,6 +55,9 @@
                 </div>
 
                 <button class="boton boton-ancho" id="entrar" type="submit">Entrar</button>
+                <!-- Solo aparece si el equipo tiene lector de huella o Windows Hello. -->
+                <button class="boton boton-secundario boton-ancho oculto" id="entrar-huella" type="button">Entrar con
+                    huella</button>
             </form>
             <a class="entrada__enlace" id="enlace-recuperar" href="/recuperar.html">¿Olvidaste tu contraseña?</a>
 
@@ -78,6 +81,7 @@
     </main>
 </div>
 <script src="/js/api.js"></script>
+<script src="/js/huella.js"></script>
 <script src="/js/login.js"></script>
 </body>
 </html>

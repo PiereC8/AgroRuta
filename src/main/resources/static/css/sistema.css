@@ -546,7 +546,8 @@ a {
     letter-spacing: 0.3em;
 }
 
-#formulario-codigo .boton-secundario {
+#formulario-codigo .boton-secundario,
+#entrar-huella {
     margin-top: 10px;
 }
 

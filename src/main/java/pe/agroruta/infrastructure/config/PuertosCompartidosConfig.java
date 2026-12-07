@@ -25,6 +25,8 @@ import pe.agroruta.infrastructure.adapter.out.persistence.BaseNegocioAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CobroPedidoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CompradorJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.BoletaSunatJdbcAdapter;
+import pe.agroruta.infrastructure.adapter.out.persistence.CredencialHuellaJdbcAdapter;
+import pe.agroruta.infrastructure.adapter.out.seguridad.DesafiosHuellaEnMemoria;
 import pe.agroruta.infrastructure.adapter.out.persistence.ComprobanteJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.ConstanciaConsentimientoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CondicionesDestinoJdbcAdapter;
@@ -231,6 +233,17 @@ public class PuertosCompartidosConfig {
     @Bean
     CifradoPort cifradoPort(@Value("${agroruta.jwt.secreto}") String secreto) {
         return new CifradoAesAdapter(secreto);
+    }
+
+    @Bean
+    CredencialHuellaRepositoryPort credencialHuellaRepositoryPort(
+            @Qualifier("negociosDataSource") DataSource negocios) {
+        return new CredencialHuellaJdbcAdapter(negocios);
+    }
+
+    @Bean
+    DesafioHuellaPort desafioHuellaPort() {
+        return new DesafiosHuellaEnMemoria();
     }
 
     @Bean

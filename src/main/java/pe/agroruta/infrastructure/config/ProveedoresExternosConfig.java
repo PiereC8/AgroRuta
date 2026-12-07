@@ -1,7 +1,9 @@
 package pe.agroruta.infrastructure.config;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Properties;
 
 import org.slf4j.Logger;
@@ -17,6 +19,7 @@ import pe.agroruta.domain.port.out.EnvioCorreoPort;
 import pe.agroruta.domain.port.out.PagoPort;
 import pe.agroruta.domain.port.out.RepresentacionComprobantePort;
 import pe.agroruta.domain.port.out.DatosFiscalesPort;
+import pe.agroruta.domain.port.out.VerificadorHuellaPort;
 import pe.agroruta.infrastructure.adapter.out.comprobante.ComprobantePdf;
 import pe.agroruta.infrastructure.adapter.out.comprobante.ComprobantePorNegocio;
 import pe.agroruta.infrastructure.adapter.out.comprobante.EmisorPorNegocio;
@@ -33,6 +36,7 @@ import pe.agroruta.infrastructure.adapter.out.pago.PasarelaSimulada;
 import pe.agroruta.infrastructure.adapter.out.resiliencia.ComprobantePortConDisyuntor;
 import pe.agroruta.infrastructure.adapter.out.resiliencia.Disyuntor;
 import pe.agroruta.infrastructure.adapter.out.resiliencia.PagoPortConDisyuntor;
+import pe.agroruta.infrastructure.adapter.out.seguridad.VerificadorHuellaWebauthn4j;
 
 /**
  * Elige el proveedor real si hay credenciales y el simulador si no. Así el sistema funciona sin cuentas
@@ -207,5 +211,27 @@ public class ProveedoresExternosConfig {
         propiedades.put("mail.smtp.writetimeout", "10000");
         REGISTRO.info("Correo: SMTP en {}:{}", servidor, puerto);
         return new CorreoSmtpAdapter(envio, remitente.isBlank() ? usuario : remitente);
+    }
+
+    /**
+     * Entrar con huella. Los orígenes son las direcciones donde se abren las páginas; si no se indican, se usa la
+     * dirección pública del sitio. El dominio de las huellas sale del primero.
+     */
+    @Bean
+    VerificadorHuellaPort verificadorHuellaPort(@Value("${agroruta.huella.origenes}") List<String> origenes) {
+        List<String> limpios = origenes.stream().map(String::strip).filter(o -> !o.isEmpty())
+                .map(ProveedoresExternosConfig::origen).toList();
+        if (limpios.isEmpty()) {
+            limpios = List.of("http://localhost:8080");
+        }
+        VerificadorHuellaWebauthn4j verificador = new VerificadorHuellaWebauthn4j(limpios);
+        REGISTRO.info("Huella: dominio {}, orígenes {}", verificador.dominio(), limpios);
+        return verificador;
+    }
+
+    /** Solo esquema, dominio y puerto: «https://agroruta.vercel.app/login.html» queda «https://agroruta.vercel.app». */
+    static String origen(String direccion) {
+        URI uri = URI.create(direccion);
+        return uri.getScheme() + "://" + uri.getHost() + (uri.getPort() == -1 ? "" : ":" + uri.getPort());
     }
 }

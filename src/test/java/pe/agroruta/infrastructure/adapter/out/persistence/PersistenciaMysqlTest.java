@@ -30,6 +30,7 @@ import pe.agroruta.domain.model.ResultadoCobro;
 import pe.agroruta.domain.model.Pago;
 import pe.agroruta.domain.model.Liquidacion;
 import pe.agroruta.domain.model.BoletaSunat;
+import pe.agroruta.domain.model.CredencialHuella;
 import pe.agroruta.domain.model.Comprador;
 import pe.agroruta.domain.model.Coordenada;
 import pe.agroruta.domain.model.DestinoVenta;
@@ -284,6 +285,32 @@ class PersistenciaMysqlTest {
         String admin = "admin" + (System.nanoTime() % 1_000_000L);
         usuarios.guardar(null, Usuario.nuevo(admin, "hash-admin", Rol.ADMINISTRADOR_PLATAFORMA));
         assertThat(usuarios.existePorNombre(null, admin)).isTrue();
+    }
+
+    @Test
+    void guarda_usa_y_quita_la_huella_de_una_persona() {
+        EquipoJdbcAdapter equipo = new EquipoJdbcAdapter(bd());
+        MiembroEquipo operador = equipo.crearOperador("huella" + (System.nanoTime() % 1_000_000L), "hash", null);
+        CredencialHuellaJdbcAdapter huellas = new CredencialHuellaJdbcAdapter(bd());
+        String idCredencial = "cred-" + System.nanoTime();
+
+        CredencialHuella guardada = huellas.guardar(CredencialHuella.nueva(operador.idUsuario(), idCredencial,
+                "llave-publica", 2, "Laptop de prueba", AHORA));
+        huellas.registrarUso(guardada.idHuella(), 3, AHORA.plusSeconds(60));
+
+        CredencialHuella leida = huellas.buscarPorIdCredencial(idCredencial).orElseThrow();
+        assertThat(leida.idUsuario()).isEqualTo(operador.idUsuario());
+        assertThat(leida.llavePublica()).isEqualTo("llave-publica");
+        assertThat(leida.contadorFirmas()).isEqualTo(3);
+        assertThat(leida.ultimoUso()).isEqualTo(AHORA.plusSeconds(60));
+        assertThat(leida.fechaRegistro()).isEqualTo(AHORA);
+        assertThat(huellas.deUsuario(operador.idUsuario())).extracting(CredencialHuella::idHuella)
+                .containsExactly(guardada.idHuella());
+        assertThat(huellas.listar()).extracting(CredencialHuella::idHuella).contains(guardada.idHuella());
+
+        assertThat(huellas.quitar(guardada.idHuella())).isTrue();
+        assertThat(huellas.quitar(guardada.idHuella())).isFalse();
+        assertThat(huellas.buscarPorIdCredencial(idCredencial)).isEmpty();
     }
 
     @Test

@@ -22,6 +22,7 @@
         <archunit.version>1.4.1</archunit.version>
         <jjwt.version>0.12.6</jjwt.version>
         <openpdf.version>2.4.0</openpdf.version>
+        <webauthn4j.version>0.30.3.RELEASE</webauthn4j.version>
     </properties>
 
     <dependencies>
@@ -82,6 +83,12 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-mysql</artifactId>
+        </dependency>
+        <dependency>
+            <!-- Entrar con huella (WebAuthn): verifica las firmas de Windows Hello o del celular. -->
+            <groupId>com.webauthn4j</groupId>
+            <artifactId>webauthn4j-core</artifactId>
+            <version>${webauthn4j.version}</version>
         </dependency>
 
         <dependency>

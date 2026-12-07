@@ -10,4 +10,9 @@ public class CredencialesInvalidasException extends DominioException {
     public CredencialesInvalidasException() {
         super(MENSAJE);
     }
+
+    /** Para variantes con su propio mensaje (por ejemplo, la huella), que también responden 401. */
+    protected CredencialesInvalidasException(String mensaje) {
+        super(mensaje);
+    }
 }
