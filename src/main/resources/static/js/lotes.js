@@ -21,22 +21,35 @@
     }
 
     // RFF-05: formulario para registrar un lote.
-    async function registrar() {
+    // Con «borrador» (lo que se entendió al dictar o escribir), el formulario llega ya lleno para revisarlo.
+    async function registrar(borrador) {
+        const b = borrador && borrador.cantidadKg !== undefined ? borrador : null;
         // Sugerencias: los productos y chacras ya registrados, para no escribir el mismo de otra forma.
         const [productos, chacras] = await Promise.all(['/api/lotes/productos', '/api/lotes/chacras']
             .map((ruta) => window.Api.pedir(ruta).catch(() => [])));
+        let texto = null;
+        if (b) {
+            const faltan = [['productoLote', 'el producto'], ['cantidadKg', 'los kilos'],
+                ['fechaCosecha', 'la fecha de cosecha'], ['chacraOrigen', 'la chacra']]
+                .filter(([campo]) => b[campo] === null || b[campo] === undefined).map(([, nombre]) => nombre);
+            texto = 'Revisa lo que se entendió antes de guardar.' + (faltan.length
+                ? ' No se entendió ' + faltan.join(', ') + ': complétalo tú.' : '');
+        }
         const creado = await window.Ui.panel({
             titulo: 'Registrar lote',
+            texto: texto,
             textoEnviar: 'Registrar lote',
             campos: [
                 {id: 'productoLote', etiqueta: 'Producto', tipo: 'texto', requerido: true, marcador: 'Palta Hass',
-                    sugerencias: productos,
+                    sugerencias: productos, valor: b && b.productoLote ? b.productoLote : undefined,
                     ayuda: productos.length ? 'Elige uno de la lista o escribe uno nuevo.' : null},
-                {id: 'cantidadKg', etiqueta: 'Cantidad cosechada (kg)', tipo: 'numero', requerido: true},
+                {id: 'cantidadKg', etiqueta: 'Cantidad cosechada (kg)', tipo: 'numero', requerido: true,
+                    valor: b && b.cantidadKg !== null ? String(b.cantidadKg) : undefined},
                 {id: 'fechaCosecha', etiqueta: 'Fecha de cosecha', tipo: 'fecha', requerido: true, maximoFecha: hoy(),
-                    valor: hoy(), validar: (v) => v > hoy() ? 'La fecha de cosecha no puede ser futura.' : null},
+                    valor: b && b.fechaCosecha ? b.fechaCosecha : hoy(),
+                    validar: (v) => v > hoy() ? 'La fecha de cosecha no puede ser futura.' : null},
                 {id: 'chacraOrigen', etiqueta: 'Chacra de origen', tipo: 'texto', requerido: true,
-                    sugerencias: chacras,
+                    sugerencias: chacras, valor: b && b.chacraOrigen ? b.chacraOrigen : undefined,
                     ayuda: chacras.length ? 'Elige una de la lista o escribe una nueva.' : null}
             ],
             enviar: (v) => window.Api.pedir('/api/lotes', {metodo: 'POST', cuerpo: {
@@ -46,6 +59,89 @@
         if (creado) {
             window.Ui.aviso('Lote registrado');
             lista.cargar().catch((error) => window.Ui.errorDePagina(error.message));
+        }
+    }
+
+    // IA: registrar un lote diciendo o escribiendo en palabras lo que se cosechó. El sistema lo entiende y abre el
+    // formulario ya lleno; nada se guarda sin que la persona lo revise y pulse «Registrar lote».
+    const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    async function dictar() {
+        const caja = el('div', 'dictado');
+        const etiqueta = el('label', 'campo__etiqueta', 'Qué cosechaste');
+        etiqueta.htmlFor = 'dictado-texto';
+        const area = el('textarea', 'dictado__texto');
+        area.id = 'dictado-texto';
+        area.rows = 3;
+        area.maxLength = 300;
+        area.placeholder = '300 kilos de papa amarilla de la chacra Los Andes, cosechada ayer';
+        const estado = el('p', 'suave dictado__estado');
+        estado.setAttribute('aria-live', 'polite');
+        caja.append(etiqueta, area);
+        let escucha = null;
+        if (Reconocimiento) {
+            const hablar = el('button', 'boton boton-secundario dictado__hablar', 'Hablar');
+            hablar.type = 'button';
+            hablar.setAttribute('aria-pressed', 'false');
+            hablar.addEventListener('click', () => {
+                if (escucha) {
+                    escucha.stop();
+                    return;
+                }
+                escucha = new Reconocimiento();
+                escucha.lang = 'es-PE';
+                escucha.interimResults = true;
+                escucha.maxAlternatives = 1;
+                const antes = area.value.trim();
+                let fallo = false;
+                escucha.onresult = (e) => {
+                    const dicho = Array.from(e.results).map((r) => r[0].transcript).join(' ');
+                    area.value = (antes ? antes + ' ' : '') + dicho.trim();
+                };
+                escucha.onerror = (e) => {
+                    fallo = true;
+                    estado.textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed'
+                        ? 'El navegador no dio permiso para usar el micrófono. Puedes escribirlo.'
+                        : 'No se pudo escuchar. Inténtalo otra vez o escríbelo.';
+                };
+                escucha.onend = () => {
+                    escucha = null;
+                    hablar.textContent = 'Hablar';
+                    hablar.setAttribute('aria-pressed', 'false');
+                    if (!fallo) {
+                        estado.textContent = area.value.trim() ? 'Listo. Revisa el texto y pulsa «Entender».' : '';
+                    }
+                };
+                estado.textContent = 'Escuchando… habla y pulsa «Detener» al terminar.';
+                hablar.textContent = 'Detener';
+                hablar.setAttribute('aria-pressed', 'true');
+                escucha.start();
+            });
+            caja.appendChild(hablar);
+        }
+        caja.appendChild(estado);
+        const borrador = await window.Ui.panel({
+            titulo: 'Registrar por voz o texto',
+            texto: (Reconocimiento ? 'Pulsa «Hablar» y dilo, o escríbelo' : 'Escríbelo') + ' como se lo dirías '
+                + 'a alguien: producto, kilos, chacra y cuándo cosechaste. Después revisas los datos antes de guardar.',
+            contenido: caja,
+            textoEnviar: 'Entender',
+            campos: [],
+            enviar: () => {
+                if (escucha) {
+                    escucha.stop();
+                }
+                if (!area.value.trim()) {
+                    return Promise.reject(new Error('Dicta o escribe qué cosechaste.'));
+                }
+                return window.Api.pedir('/api/asistente/lote', {metodo: 'POST', cuerpo: {texto: area.value}});
+            }
+        });
+        if (escucha) {
+            escucha.abort();
+        }
+        if (borrador) {
+            await registrar(borrador);
         }
     }
 
@@ -177,7 +273,9 @@
     }
 
     $('accion-principal').classList.remove('oculto');
-    $('accion-principal').addEventListener('click', registrar);
+    $('accion-dictar').classList.remove('oculto');
+    $('accion-principal').addEventListener('click', () => registrar());
+    $('accion-dictar').addEventListener('click', dictar);
     window.Ui.alReintentar(cargar);
     cargar();
 })();

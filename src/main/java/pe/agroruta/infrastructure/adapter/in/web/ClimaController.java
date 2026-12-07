@@ -10,11 +10,13 @@ import org.springframework.web.bind.annotation.RestController;
 import pe.agroruta.domain.model.AvisoClima;
 import pe.agroruta.domain.model.ClimaEnvio;
 import pe.agroruta.domain.model.ClimaRuta;
+import pe.agroruta.domain.model.MapaClima;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
 import pe.agroruta.domain.model.SesionEnlace;
 import pe.agroruta.domain.model.TipoEnlace;
 import pe.agroruta.domain.port.in.AutenticarEnlaceUseCase;
 import pe.agroruta.domain.port.in.ConsultarClimaEnvioUseCase;
+import pe.agroruta.domain.port.in.VerMapaClimaUseCase;
 import pe.agroruta.infrastructure.config.TenantContext;
 
 /** El clima del envío para el negocio (con sesión) y para el conductor (con su enlace). */
@@ -23,10 +25,19 @@ public class ClimaController {
 
     private final ConsultarClimaEnvioUseCase clima;
     private final AutenticarEnlaceUseCase enlaces;
+    private final VerMapaClimaUseCase mapa;
 
-    public ClimaController(ConsultarClimaEnvioUseCase clima, AutenticarEnlaceUseCase enlaces) {
+    public ClimaController(ConsultarClimaEnvioUseCase clima, AutenticarEnlaceUseCase enlaces,
+                           VerMapaClimaUseCase mapa) {
         this.clima = clima;
         this.enlaces = enlaces;
+        this.mapa = mapa;
+    }
+
+    /** Pantalla «Clima y vías» (Dueño y Operador): avisos de SENAMHI con sus zonas y los envíos activos. */
+    @GetMapping("/api/envios/mapa-clima")
+    public MapaClima mapa() {
+        return mapa.mapa();
     }
 
     @GetMapping("/api/envios/{idEnvio}/clima")

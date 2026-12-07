@@ -27,11 +27,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import pe.agroruta.domain.model.AvisoClima;
 import pe.agroruta.domain.model.ClimaEnvio;
 import pe.agroruta.domain.model.ClimaRuta;
+import pe.agroruta.domain.model.Coordenada;
+import pe.agroruta.domain.model.EnvioEnMapa;
+import pe.agroruta.domain.model.EstadoEnvio;
+import pe.agroruta.domain.model.MapaClima;
+import pe.agroruta.domain.model.PanoramaClima;
 import pe.agroruta.domain.model.Rol;
 import pe.agroruta.domain.model.SesionEnlace;
 import pe.agroruta.domain.model.TipoEnlace;
+import pe.agroruta.domain.model.ZonaClima;
 import pe.agroruta.domain.port.in.AutenticarEnlaceUseCase;
 import pe.agroruta.domain.port.in.ConsultarClimaEnvioUseCase;
+import pe.agroruta.domain.port.in.VerMapaClimaUseCase;
 import pe.agroruta.infrastructure.adapter.out.seguridad.ServicioJwt;
 import pe.agroruta.infrastructure.config.ConfiguracionSeguridad;
 import pe.agroruta.infrastructure.config.TenantContext;
@@ -63,6 +70,25 @@ class ClimaWebTest {
     ConsultarClimaEnvioUseCase clima;
     @MockitoBean
     AutenticarEnlaceUseCase enlaces;
+    @MockitoBean
+    VerMapaClimaUseCase mapa;
+
+    @Test
+    void el_mapa_de_clima_es_para_el_negocio_con_sesion() throws Exception {
+        when(mapa.mapa()).thenReturn(new MapaClima(PanoramaClima.de(true, List.of(new ZonaClima(3, "Naranja",
+                "Lluvias", null, null, LocalDate.of(2026, 12, 7), false, "SENAMHI", List.of(List.of(
+                new Coordenada(-12, -76), new Coordenada(-12, -75), new Coordenada(-13, -75)))))),
+                List.of(new EnvioEnMapa(7L, EstadoEnvio.PROGRAMADO, "Lima", new Coordenada(-12.06, -76.95), null,
+                        List.of(), 0))));
+
+        mvc.perform(get("/api/envios/mapa-clima")
+                        .header("Authorization", "Bearer " + jwt.emitir("empresa_demo", "operador.demo", Rol.OPERADOR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clima.estado").value("CON_AVISOS"))
+                .andExpect(jsonPath("$.clima.zonas[0].anillos[0][1].longitud").value(-75.0))
+                .andExpect(jsonPath("$.envios[0].nombreDestino").value("Lima"));
+        mvc.perform(get("/api/envios/mapa-clima")).andExpect(status().isUnauthorized());
+    }
 
     @Test
     void el_negocio_ve_el_clima_de_su_envio_con_sesion() throws Exception {

@@ -95,13 +95,15 @@ public class ConfiguracionSeguridad {
                         .requestMatchers("/api/plataforma/**").hasRole(Rol.ADMINISTRADOR_PLATAFORMA.name())
                         .requestMatchers("/api/lotes/**").hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
                         // El asistente: el servicio quita los datos de dinero cuando pregunta el Operador.
-                        .requestMatchers(HttpMethod.POST, "/api/asistente")
+                        // «Hoy conviene vender» lleva precios y ganancias: solo el Dueño.
+                        .requestMatchers("/api/asistente/hoy-conviene").hasRole(Rol.DUENO.name())
+                        .requestMatchers("/api/asistente", "/api/asistente/**")
                         .hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/destinos/**")
                         .hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
                         .requestMatchers("/api/destinos/**").hasRole(Rol.DUENO.name())
                         .requestMatchers("/api/reportes/**", "/api/equipo/**", "/api/notificaciones/**").hasRole(Rol.DUENO.name())
-                        .requestMatchers("/api/compradores/**", "/api/pedidos/**", "/api/envios/**",
+                        .requestMatchers("/api/compradores/**", "/api/pedidos/**", "/api/envios/**", "/api/vias/**",
                                 "/api/liquidaciones/**", "/api/pagos/**", "/api/comprobantes/**", "/api/panel/**")
                         .hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/transportistas/**", "/api/vehiculos/**")

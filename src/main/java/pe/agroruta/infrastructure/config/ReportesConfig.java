@@ -57,6 +57,26 @@ public class ReportesConfig {
         return new PreguntarAsistenteService(consultas, ia, reloj, maximo);
     }
 
+    /** Registro de lotes por voz o texto libre: un lector propio y, si falta algo, la IA (con tope diario). */
+    @Bean
+    InterpretarLoteUseCase interpretarLoteUseCase(ConsultarLotesUseCase lotes, AsistenteIaPort ia, Clock reloj,
+                                                  @Value("${agroruta.asistente.lotes-diario:30}") int maximo) {
+        return new InterpretarLoteService(lotes, ia, reloj, maximo);
+    }
+
+    @Bean
+    RecomendarVentaUseCase recomendarVentaUseCase(ConsultarLotesUseCase lotes, CotizarFleteUseCase cotizador,
+                                                  AsistenteIaPort ia, Clock reloj) {
+        return new RecomendarVentaService(lotes, cotizador, ia, reloj);
+    }
+
+    @Bean
+    ResumirAlertasUseCase resumirAlertasUseCase(ConsultarPanelUseCase panel, VerMapaClimaUseCase mapaClima,
+                                                ReportarViaUseCase vias, RevisarTransporteUseCase transporte,
+                                                ConsultarLotesUseCase lotes, AsistenteIaPort ia, Clock reloj) {
+        return new ResumirAlertasService(panel, mapaClima, vias, transporte, lotes, ia, reloj);
+    }
+
     @Bean
     ExportarReporteUseCase exportarReporteUseCase(ConsultarReportesUseCase consultas, NegocioRepositoryPort negocios,
                                                   Clock reloj) {

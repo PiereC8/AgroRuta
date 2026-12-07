@@ -27,6 +27,9 @@ import pe.agroruta.domain.model.ClimaEnvio.Alcance;
 import pe.agroruta.domain.model.ClimaRuta;
 import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.Coordenada;
+import pe.agroruta.domain.model.ZonaClima;
+import pe.agroruta.domain.model.PanoramaClima;
+import pe.agroruta.domain.model.MapaClima;
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.Envio;
 import pe.agroruta.domain.model.EstadoEnvio;
@@ -70,6 +73,29 @@ class ClimaEnvioServiceTest {
         public boolean activo() {
             return activo;
         }
+
+        PanoramaClima panorama = PanoramaClima.de(true, List.of());
+
+        @Override
+        public PanoramaClima panorama() {
+            if (caido) {
+                throw new ServicioExternoNoDisponibleException("sin respuesta");
+            }
+            return panorama;
+        }
+    }
+
+    /** Un cuadrado alrededor de un punto (± 0.2 grados, unos 22 km). */
+    private static List<Coordenada> cuadrado(Coordenada c) {
+        return List.of(new Coordenada(c.latitud() - 0.2, c.longitud() - 0.2),
+                new Coordenada(c.latitud() - 0.2, c.longitud() + 0.2),
+                new Coordenada(c.latitud() + 0.2, c.longitud() + 0.2),
+                new Coordenada(c.latitud() + 0.2, c.longitud() - 0.2));
+    }
+
+    private static ZonaClima zona(int nivel, Coordenada centro) {
+        return new ZonaClima(nivel, "x", "Lluvias", null, null, LocalDate.of(2026, 12, 1), false, "SENAMHI",
+                List.of(cuadrado(centro)));
     }
 
     private static ClimaRuta con(int nivel, boolean desactualizado) {
@@ -231,5 +257,48 @@ class ClimaEnvioServiceTest {
         clima.caido = true;
         servicio.revisar();
         assertThat(bandeja.todas).isEmpty();
+    }
+
+    @Test
+    void el_mapa_trae_las_zonas_y_cada_envio_con_su_camino_y_el_peor_aviso_que_toca() {
+        conRuta(true);
+        Coordenada actual = new Coordenada(-17.6, -70.2536);
+        seguimiento.guardarPosicion(new Posicion(null, 1L, actual, 5.0, AHORA, AHORA));
+        // Un aviso rojo detrás del vehículo (ya pasó) y uno naranja en el destino.
+        clima.panorama = PanoramaClima.de(true, List.of(zona(4, SALIDA), zona(3, TACNA)));
+
+        MapaClima mapa = servicio.mapa();
+
+        assertThat(mapa.clima().zonas()).hasSize(2);
+        assertThat(mapa.envios()).singleElement().satisfies(e -> {
+            assertThat(e.nombreDestino()).isEqualTo("Mercado Tacna");
+            assertThat(e.destino()).isEqualTo(TACNA);
+            assertThat(e.posicion()).isEqualTo(actual);
+            assertThat(e.camino()).doesNotContain(SALIDA).contains(TACNA);
+            assertThat(e.nivelClima()).isEqualTo(3);
+        });
+    }
+
+    @Test
+    void sin_servicio_de_clima_el_mapa_igual_muestra_los_envios() {
+        envio(EstadoEnvio.PROGRAMADO, AHORA);
+        clima.caido = true;
+        assertThat(servicio.mapa().clima().estado()).isEqualTo(ClimaRuta.Estado.SIN_DATOS);
+        assertThat(servicio.mapa().envios()).singleElement().satisfies(e -> {
+            assertThat(e.camino()).isEmpty();
+            assertThat(e.posicion()).isNull();
+            assertThat(e.nivelClima()).isZero();
+        });
+        clima.activo = false;
+        assertThat(servicio.mapa().clima().estado()).isEqualTo(ClimaRuta.Estado.DESACTIVADO);
+    }
+
+    @Test
+    void una_zona_sabe_si_un_punto_cae_dentro() {
+        ZonaClima z = zona(2, TACNA);
+        assertThat(z.contiene(TACNA)).isTrue();
+        assertThat(z.contiene(SALIDA)).isFalse();
+        assertThat(PanoramaClima.de(true, List.of(z, zona(4, SALIDA))).nivelEn(List.of(TACNA))).isEqualTo(2);
+        assertThat(PanoramaClima.de(true, List.of()).estado()).isEqualTo(ClimaRuta.Estado.SIN_AVISOS);
     }
 }

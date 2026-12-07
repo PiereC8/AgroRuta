@@ -1239,6 +1239,8 @@ a {
     height: 320px;
     border-radius: var(--radio-chico);
     border: 1px solid var(--borde);
+    /* Las capas de Leaflet (z-index 400 a 1000) quedan dentro del mapa: no tapan el engranaje ni los avisos. */
+    isolation: isolate;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2108,4 +2110,450 @@ body.con-panel {
     padding: 8px 12px;
     border-left: 3px solid var(--borde);
     background: #F6F8F6;
+}
+
+/* ---------- Accesibilidad (engranaje: js/accesibilidad.js) ---------- */
+
+.a11y {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    z-index: 70;
+}
+
+.a11y__boton {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1.5px solid var(--borde);
+    background: var(--tarjeta);
+    color: var(--verde-oscuro);
+    box-shadow: var(--sombra);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.a11y__boton svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.a11y__boton:hover {
+    border-color: var(--verde);
+}
+
+.a11y__panel {
+    position: absolute;
+    left: 0;
+    bottom: 60px;
+    width: min(320px, calc(100vw - 40px));
+    padding: 16px;
+    border-radius: var(--radio-chico);
+    border: 1px solid var(--borde);
+    background: var(--tarjeta);
+    box-shadow: 0 12px 32px rgba(15, 61, 46, 0.18);
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    display: grid;
+    gap: 12px;
+}
+
+.a11y__panel.oculto {
+    display: none;
+}
+
+.a11y__titulo {
+    font-weight: 700;
+}
+
+.a11y__opcion {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+.a11y__opcion input {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    accent-color: var(--verde);
+    flex-shrink: 0;
+}
+
+.a11y__textos {
+    display: grid;
+}
+
+.a11y__nombre {
+    font-weight: 600;
+}
+
+.a11y__ayuda {
+    color: var(--texto-suave);
+    font-size: 0.8125rem;
+}
+
+.a11y__voz {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.a11y__voz.oculto {
+    display: none;
+}
+
+.a11y__restablecer {
+    justify-self: start;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--verde);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.875rem;
+}
+
+/* Texto grande: todo lo que mide en rem crece un 25 %. */
+html.a11y-texto-grande {
+    font-size: 20px;
+}
+
+html.a11y-texto-grande .leaflet-container,
+html.a11y-texto-grande .a11y__ayuda {
+    font-size: 1rem;
+}
+
+/* Alto contraste: negro sobre blanco, bordes marcados, sin sombras suaves y enlaces subrayados. */
+html.a11y-contraste {
+    --fondo: #FFFFFF;
+    --tarjeta: #FFFFFF;
+    --borde: #000000;
+    --texto: #000000;
+    --texto-suave: #1F1F1F;
+    --verde: #0A4A28;
+    --verde-hover: #062F19;
+    --verde-claro: #FFFFFF;
+    --amarillo-claro: #FFFFFF;
+    --terracota-claro: #FFFFFF;
+    --error: #9E1B1B;
+    --error-claro: #FFFFFF;
+    --foco: #000000;
+    --sombra: none;
+}
+
+html.a11y-contraste .tarjeta,
+html.a11y-contraste .etiqueta-estado,
+html.a11y-contraste .campo__entrada,
+html.a11y-contraste .toast,
+html.a11y-contraste table {
+    border: 2px solid #000000;
+}
+
+html.a11y-contraste .etiqueta-estado,
+html.a11y-contraste .etiqueta-estado--espera,
+html.a11y-contraste .etiqueta-estado--error,
+html.a11y-contraste .etiqueta-estado--neutro {
+    background: #FFFFFF;
+    color: #000000;
+}
+
+html.a11y-contraste a {
+    text-decoration: underline;
+}
+
+html.a11y-contraste :focus-visible {
+    outline: 3px solid #000000;
+    outline-offset: 3px;
+}
+
+/* Daltónicos: el verde (bien) pasa a azul y el rojo (error) a naranja oscuro; el texto de cada estado no cambia. */
+html.a11y-daltonicos {
+    --verde: #1F5FA8;
+    --verde-hover: #174A84;
+    --verde-oscuro: #102E52;
+    --verde-claro: #E1ECF8;
+    --error: #B54708;
+    --error-claro: #FDEBD8;
+    --terracota: #7A3E9D;
+    --terracota-texto: #6A3389;
+    --terracota-claro: #F1E6F7;
+    --foco: #102E52;
+}
+
+html.a11y-daltonicos .etiqueta-estado--error {
+    color: #7A2E05;
+}
+
+@media print {
+    .a11y {
+        display: none;
+    }
+}
+
+/* ---------- Pantalla «Clima y vías» ---------- */
+
+.clima-pantalla {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    gap: 16px;
+    align-items: start;
+}
+
+.clima-pantalla__mapa {
+    display: grid;
+    gap: 12px;
+}
+
+.clima-pantalla__lado {
+    display: grid;
+    gap: 16px;
+}
+
+.clima-pantalla__lado .tarjeta {
+    display: grid;
+    gap: 10px;
+}
+
+.mapa--grande {
+    height: min(68vh, 640px);
+}
+
+.mapa--eligiendo {
+    cursor: crosshair;
+    outline: 3px dashed var(--terracota);
+    outline-offset: 2px;
+}
+
+.mapa--eligiendo .leaflet-interactive {
+    cursor: crosshair;
+}
+
+/* Zonas de aviso (SVG de Leaflet): el color sigue al nivel de SENAMHI. */
+.clima-zona--2 { fill: #E0C800; stroke: #8A7A00; }
+.clima-zona--3 { fill: #E8850C; stroke: #8F4F00; }
+.clima-zona--4 { fill: #B30000; stroke: #6B0000; }
+
+.ruta-envio {
+    stroke: var(--verde);
+}
+
+.marcador-envio {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--verde);
+    color: #FFFFFF;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 2px var(--verde-oscuro);
+    display: grid;
+    place-items: center;
+    font-size: 0.6875rem;
+    font-weight: 700;
+}
+
+.marcador-via {
+    width: 26px;
+    height: 26px;
+    border-radius: 4px;
+    background: #111111;
+    color: #FFD400;
+    border: 2px solid #FFD400;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    transform: rotate(45deg);
+}
+
+.marcador-via--nuevo {
+    opacity: 0.7;
+}
+
+.leyenda .marcador-envio,
+.leyenda .marcador-via {
+    width: 18px;
+    height: 18px;
+    font-size: 0.625rem;
+}
+
+.leyenda {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    font-size: 0.875rem;
+}
+
+.leyenda li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.leyenda__muestra {
+    width: 18px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid;
+}
+
+.leyenda__muestra.clima-zona--2 { background: #E0C800; border-color: #8A7A00; }
+.leyenda__muestra.clima-zona--3 { background: #E8850C; border-color: #8F4F00; }
+.leyenda__muestra.clima-zona--4 { background: #B30000; border-color: #6B0000; }
+
+.lista-mapa {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.lista-mapa__fila {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.lista-mapa__boton {
+    flex: 1;
+    text-align: left;
+    border: 1px solid var(--borde);
+    background: var(--tarjeta);
+    border-radius: var(--radio-chico);
+    padding: 10px 12px;
+    font: inherit;
+    color: var(--texto);
+    cursor: pointer;
+}
+
+.lista-mapa__boton:hover {
+    border-color: var(--verde);
+}
+
+.lista-mapa__notas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 0.875rem;
+}
+
+#modo-reporte {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#modo-reporte.oculto {
+    display: none;
+}
+
+@media (max-width: 960px) {
+    .clima-pantalla {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Página del conductor: botones de «¿Problema en la vía?» */
+.vias-botones {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+/* ---------- IA en el Inicio (js/ia-inicio.js) y registro por voz (js/lotes.js) ---------- */
+
+.rejilla-ia {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.rejilla-ia--una {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 900px) {
+    .rejilla-ia {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.ia-tarjeta h2 {
+    margin-bottom: 8px;
+}
+
+.ia-tarjeta__resumen {
+    white-space: pre-line;
+    margin-bottom: 12px;
+}
+
+.ia-tarjeta__pie {
+    margin-top: 12px;
+    font-size: 13px;
+}
+
+.ia-lista {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.ia-lista__fila {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+    padding: 8px 0;
+    border-top: 1px solid var(--borde);
+}
+
+.ia-lista__fila:first-child {
+    border-top: 0;
+}
+
+.ia-lista--venta .ia-lista__fila {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.dictado {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.dictado__texto {
+    width: 100%;
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--borde);
+    border-radius: 8px;
+    resize: vertical;
+}
+
+.dictado__hablar {
+    justify-self: start;
+}
+
+.dictado__hablar[aria-pressed="true"] {
+    border-color: var(--error);
+    color: var(--error);
 }

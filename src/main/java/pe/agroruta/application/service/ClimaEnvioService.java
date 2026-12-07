@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,8 +15,11 @@ import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.Coordenada;
 import pe.agroruta.domain.model.DestinoVenta;
 import pe.agroruta.domain.model.Envio;
+import pe.agroruta.domain.model.EnvioEnMapa;
 import pe.agroruta.domain.model.EstadoEnvio;
 import pe.agroruta.domain.model.HechoDelNegocio.ClimaGraveEnEnvio;
+import pe.agroruta.domain.model.MapaClima;
+import pe.agroruta.domain.model.PanoramaClima;
 import pe.agroruta.domain.model.Pedido;
 import pe.agroruta.domain.model.Posicion;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
@@ -25,6 +29,7 @@ import pe.agroruta.domain.model.Trayecto;
 import pe.agroruta.domain.port.in.ConsultarClimaEnvioUseCase;
 import pe.agroruta.domain.port.in.PublicarAvisosUseCase;
 import pe.agroruta.domain.port.in.RevisarClimaUseCase;
+import pe.agroruta.domain.port.in.VerMapaClimaUseCase;
 import pe.agroruta.domain.port.out.ClimaPort;
 import pe.agroruta.domain.port.out.DestinoRepositoryPort;
 import pe.agroruta.domain.port.out.EnvioRepositoryPort;
@@ -35,7 +40,7 @@ import pe.agroruta.domain.port.out.SeguimientoRepositoryPort;
 import pe.agroruta.domain.port.out.UbicacionDestinoPort;
 
 /** Cruza los envíos activos con los avisos de SENAMHI. Se crea en infrastructure/config/ClimaConfig. */
-public class ClimaEnvioService implements ConsultarClimaEnvioUseCase, RevisarClimaUseCase {
+public class ClimaEnvioService implements ConsultarClimaEnvioUseCase, RevisarClimaUseCase, VerMapaClimaUseCase {
 
     /** Un envío que nadie cerró en una semana ya no viaja: no se gastan correos en él. */
     static final Duration ANTIGUEDAD_MAXIMA = Duration.ofDays(7);
@@ -99,6 +104,39 @@ public class ClimaEnvioService implements ConsultarClimaEnvioUseCase, RevisarCli
                 avisos.publicar(new ClimaGraveEnEnvio(resultado, nombreDestino(envio)));
             }
         }
+    }
+
+    @Override
+    public MapaClima mapa() {
+        // PASO 1: los avisos con sus zonas. Si el servicio falla, el mapa igual muestra los envíos.
+        PanoramaClima panorama;
+        try {
+            panorama = clima.activo() ? clima.panorama() : PanoramaClima.desactivado();
+        } catch (ServicioExternoNoDisponibleException e) {
+            panorama = PanoramaClima.sinDatos();
+        }
+        // PASO 2: cada envío activo de la última semana con su destino, su camino y su última posición.
+        List<EnvioEnMapa> enMapa = new ArrayList<>();
+        for (Envio envio : envios.listarActivosDesde(reloj.instant().minus(ANTIGUEDAD_MAXIMA))) {
+            Optional<Long> idDestino = pedidos.buscarPorId(envio.idPedido()).map(Pedido::idDestinoVenta);
+            Coordenada destino = idDestino.flatMap(ubicaciones::buscarCoordenada).orElse(null);
+            String nombre = idDestino.flatMap(destinos::buscarPorId).map(DestinoVenta::nombreDestino).orElse("—");
+            List<Posicion> ultimas = envio.estadoEnvio() == EstadoEnvio.EN_RUTA
+                    ? seguimiento.ultimasPosiciones(envio.idEnvio(), 1) : List.of();
+            Coordenada posicion = ultimas.isEmpty() ? null : ultimas.get(0).coordenada();
+            List<Coordenada> camino = envio.estadoEnvio() == EstadoEnvio.EN_RUTA
+                    ? rutas.buscar(envio.idEnvio()).map(r -> posicion == null ? r.puntos()
+                            : r.puntosQueFaltanDesde(posicion)).orElse(List.of())
+                    : List.of();
+            // PASO 3: el peor aviso que toca lo que falta del camino o, si aún no hay camino, el destino.
+            List<Coordenada> revisar = new ArrayList<>(camino);
+            if (destino != null) {
+                revisar.add(destino);
+            }
+            enMapa.add(new EnvioEnMapa(envio.idEnvio(), envio.estadoEnvio(), nombre, destino, posicion, camino,
+                    panorama.nivelEn(revisar)));
+        }
+        return new MapaClima(panorama, enMapa);
     }
 
     /** Los correos tienen un cupo diario y el código para entrar del Dueño sale del mismo: el clima no lo agota. */

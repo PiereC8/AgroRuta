@@ -53,7 +53,9 @@ import pe.agroruta.domain.model.TipoEventoLote;
 import pe.agroruta.domain.model.Transportista;
 import pe.agroruta.domain.model.AvisoTelegram;
 import pe.agroruta.domain.model.ConexionTelegram;
+import pe.agroruta.domain.model.TipoVia;
 import pe.agroruta.domain.model.Usuario;
+import pe.agroruta.domain.model.ViaBloqueada;
 import pe.agroruta.domain.model.Vehiculo;
 import pe.agroruta.infrastructure.config.NombresBd;
 import pe.agroruta.infrastructure.config.TenantContext;
@@ -421,5 +423,30 @@ class PersistenciaMysqlTest {
 
         assertThat(telegram.desconectarChat(222L)).isEqualTo(1);
         assertThat(telegram.chatDe(juan)).isEmpty();
+    }
+
+    @Test
+    void vias_bloqueadas_vigentes_retiro_y_conteo() {
+        ViaBloqueadaJdbcAdapter vias = new ViaBloqueadaJdbcAdapter(plataformaJdbc);
+        ViaBloqueada guardada = vias.guardar(ViaBloqueada.nueva(NEGOCIO, new Coordenada(-11.781234, -76.212345),
+                TipoVia.HUAICO, "km 120", ViaBloqueada.Origen.CONDUCTOR, 9L, "Conductor del envío 9", AHORA));
+        vias.guardar(ViaBloqueada.nueva(NEGOCIO, new Coordenada(-12, -76), TipoVia.OBRAS, null,
+                ViaBloqueada.Origen.NEGOCIO, null, "dueno", AHORA.minus(ViaBloqueada.VIGENCIA).minusSeconds(60)));
+
+        assertThat(guardada.idVia()).isPositive();
+        assertThat(vias.vigentes(AHORA)).extracting(ViaBloqueada::idVia).contains(guardada.idVia())
+                .allSatisfy(id -> assertThat(vias.buscar(id)).isPresent());
+        assertThat(vias.buscar(guardada.idVia())).hasValueSatisfying(v -> {
+            assertThat(v.punto().latitud()).isEqualTo(-11.781234);
+            assertThat(v.tipo()).isEqualTo(TipoVia.HUAICO);
+            assertThat(v.idEnvio()).isEqualTo(9L);
+        });
+        assertThat(vias.vigentes(AHORA)).noneMatch(v -> v.tipo() == TipoVia.OBRAS && NEGOCIO.equals(
+                v.identificadorNegocio()) && v.descripcion() == null && v.fechaReporte().isBefore(AHORA));
+        assertThat(vias.contarDesde(NEGOCIO, AHORA.minusSeconds(60))).isGreaterThanOrEqualTo(1);
+
+        vias.retirar(guardada.idVia(), AHORA);
+        assertThat(vias.buscar(guardada.idVia())).isEmpty();
+        assertThat(vias.vigentes(AHORA)).extracting(ViaBloqueada::idVia).doesNotContain(guardada.idVia());
     }
 }

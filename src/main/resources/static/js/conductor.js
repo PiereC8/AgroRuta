@@ -302,6 +302,7 @@
                 limpiarAviso();
             }
             marcarGps(true);
+            estado.ultimaLectura = {latitud: lectura.coords.latitude, longitud: lectura.coords.longitude};
             await cola.agregar({
                 idLocal: crypto.randomUUID(),
                 enlace: huellaEnlace,
@@ -382,12 +383,14 @@
         limpiarAviso();
         mostrar('consentimiento', false);
         mostrar('compartiendo', true);
+        mostrar('vias', true);
         await mantenerPantallaEncendida();
         await actualizarPendientes();
         await tomarPosicion();
         estado.temporizador = setInterval(tomarPosicion, INTERVALO_MS);
         // Con la primera posición el servidor ya tiene la ruta completa.
         actualizarClima();
+        actualizarVias();
     }
 
     // Avisos de SENAMHI del camino. Si no hay señal o falla, se deja lo último que se mostró.
@@ -397,6 +400,67 @@
                 {headers: {'X-Token-Seguimiento': token}, cache: 'no-store'});
             if (respuesta.ok) {
                 window.Clima.pintar($('clima'), await respuesta.json());
+            }
+        } catch (e) {
+            // Sin señal: se reintenta en la próxima vuelta.
+        }
+    }
+
+    // VÍAS BLOQUEADAS: el conductor reporta con un toque donde está; y ve las que otros reportaron cerca.
+    const TIPOS_VIA = {BLOQUEO: 'Vía bloqueada', HUAICO: 'Huaico o derrumbe', ACCIDENTE: 'Accidente',
+        OTRO: 'Otro problema'};
+    const RADIO_VIAS_KM = 30;
+
+    function kmEntre(a, b) {
+        const rad = Math.PI / 180;
+        const dLat = (b.latitud - a.latitud) * rad;
+        const dLon = (b.longitud - a.longitud) * rad;
+        const h = Math.sin(dLat / 2) ** 2
+            + Math.cos(a.latitud * rad) * Math.cos(b.latitud * rad) * Math.sin(dLon / 2) ** 2;
+        return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
+    async function reportarVia(tipo, boton) {
+        boton.disabled = true;
+        try {
+            const lectura = await obtenerUbicacion();
+            const respuesta = await fetch('/api/publico/vias', {method: 'POST', cache: 'no-store',
+                headers: {'X-Token-Seguimiento': token, 'Content-Type': 'application/json'},
+                body: JSON.stringify({latitud: lectura.coords.latitude, longitud: lectura.coords.longitude, tipo})});
+            const datos = await respuesta.json().catch(() => null);
+            if (!respuesta.ok) {
+                throw new Error(datos && typeof datos.error === 'string' ? datos.error : 'No se pudo reportar.');
+            }
+            aviso('Gracias. Reportaste «' + TIPOS_VIA[tipo] + '» aquí. Vence sola en 24 horas.', 'ok');
+            actualizarVias();
+        } catch (e) {
+            aviso(e && e.code ? 'No se encuentra tu ubicación. Activa el GPS para reportar.'
+                : (e.message || 'No se pudo reportar. Revisa tu señal.'), 'error');
+        } finally {
+            boton.disabled = false;
+        }
+    }
+
+    async function actualizarVias() {
+        const caja = $('vias-cerca');
+        try {
+            const respuesta = await fetch('/api/publico/vias', {headers: {'X-Token-Seguimiento': token},
+                cache: 'no-store'});
+            if (!respuesta.ok) {
+                return;
+            }
+            const vias = await respuesta.json();
+            const aqui = estado.ultimaLectura;
+            const cerca = aqui ? vias.map((v) => Object.assign({km: kmEntre(aqui, v)}, v))
+                .filter((v) => v.km <= RADIO_VIAS_KM).sort((a, b) => a.km - b.km) : [];
+            caja.replaceChildren();
+            if (cerca.length) {
+                const p = document.createElement('p');
+                p.className = 'mensaje aviso';
+                p.textContent = 'Cerca de ti: ' + cerca.slice(0, 3).map((v) => v.tipoTexto + ' a '
+                    + (v.km < 1 ? 'menos de 1 km' : Math.round(v.km) + ' km')
+                    + (v.descripcion ? ' (' + v.descripcion + ')' : '')).join('; ') + '.';
+                caja.append(p);
             }
         } catch (e) {
             // Sin señal: se reintenta en la próxima vuelta.
@@ -418,6 +482,7 @@
             });
         }
         mostrar('compartiendo', false);
+        mostrar('vias', false);
         mostrar('consentimiento', false);
         aviso(motivo || 'Dejaste de compartir tu ubicación.', 'ok');
     }
@@ -476,6 +541,9 @@
         mostrar('consentimiento', true);
         actualizarClima();
         setInterval(actualizarClima, REFRESCO_CLIMA_MS);
+        setInterval(actualizarVias, REFRESCO_CLIMA_MS);
+        document.querySelectorAll('#vias [data-tipo]').forEach((b) =>
+            b.addEventListener('click', () => reportarVia(b.dataset.tipo, b)));
         $('comenzar').addEventListener('click', () => comenzar(false));
         $('detener').addEventListener('click', () => detener());
         vigilarPermiso();

@@ -10,6 +10,7 @@
     <link rel="preload" href="/fonts/fuente.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/sistema.css">
     <link rel="stylesheet" href="/css/publico.css">
+    <script src="/js/accesibilidad.js"></script>
 </head>
 <body>
 <main class="publico">
@@ -55,6 +56,18 @@
         </dl>
         <p></p>
         <button id="detener" class="boton boton-secundario boton-ancho boton--grande" type="button">Dejar de compartir</button>
+    </section>
+
+    <section id="vias" class="tarjeta oculto" aria-labelledby="titulo-vias">
+        <h2 id="titulo-vias">¿Problema en la vía?</h2>
+        <p class="suave">Toca lo que ves. Se marca donde estás ahora y avisa a los demás conductores y negocios.</p>
+        <div class="vias-botones">
+            <button class="boton boton-secundario boton--grande" type="button" data-tipo="BLOQUEO">Vía bloqueada</button>
+            <button class="boton boton-secundario boton--grande" type="button" data-tipo="HUAICO">Huaico o derrumbe</button>
+            <button class="boton boton-secundario boton--grande" type="button" data-tipo="ACCIDENTE">Accidente</button>
+            <button class="boton boton-secundario boton--grande" type="button" data-tipo="OTRO">Otro problema</button>
+        </div>
+        <div id="vias-cerca" role="status" aria-live="polite"></div>
     </section>
 
     <section id="clima" role="status" aria-live="polite"></section>
