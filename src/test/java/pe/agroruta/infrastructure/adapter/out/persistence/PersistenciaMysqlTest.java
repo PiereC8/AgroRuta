@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import javax.sql.DataSource;
@@ -25,6 +26,10 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import com.zaxxer.hikari.HikariDataSource;
 
 import pe.agroruta.domain.model.Aviso;
+import pe.agroruta.domain.model.ResultadoCobro;
+import pe.agroruta.domain.model.Pago;
+import pe.agroruta.domain.model.Liquidacion;
+import pe.agroruta.domain.model.BoletaSunat;
 import pe.agroruta.domain.model.Comprador;
 import pe.agroruta.domain.model.Coordenada;
 import pe.agroruta.domain.model.DestinoVenta;
@@ -315,5 +320,47 @@ class PersistenciaMysqlTest {
 
         assertThat(notificaciones.recientes(500)).extracting(Notificacion::claveUnica).contains(nueva.claveUnica());
         assertThat(notificaciones.contarDesde(TipoAviso.PRUEBA, AHORA.minus(1, ChronoUnit.DAYS))).isPositive();
+    }
+
+    @Test
+    void guarda_la_liquidacion_el_pago_y_la_boleta_de_sunat() {
+        LoteJdbcAdapter lotes = new LoteJdbcAdapter(bd(), new DataSourceTransactionManager(bd()));
+        TransporteJdbcAdapter transporte = new TransporteJdbcAdapter(bd());
+        LiquidacionJdbcAdapter liquidaciones = new LiquidacionJdbcAdapter(bd());
+        PagoJdbcAdapter pagos = new PagoJdbcAdapter(bd());
+        BoletaSunatJdbcAdapter boletas = new BoletaSunatJdbcAdapter(bd());
+
+        Transportista transportista = transporte.guardarTransportista(Transportista.nuevo("Ana Mamani", "952333444"));
+        Vehiculo vehiculo = transporte.guardarVehiculo(Vehiculo.nuevo(transportista.idTransportista(),
+                "Y" + cifras(2) + "-" + cifras(3), new BigDecimal("5000")));
+        Lote lote = nuevoLote(lotes, "Pera");
+        Pedido pedido = nuevoPedido(lote, nuevoComprador("2080" + cifras(7)).idComprador(),
+                nuevoDestino("Destino cobros " + System.nanoTime()).idDestinoVenta());
+        Envio envio = new EnvioJdbcAdapter(bd()).guardarNuevo(Envio.programar(pedido, vehiculo, "operador", AHORA));
+
+        Liquidacion liquidacion = liquidaciones.guardarNueva(Liquidacion.calcular(pedido, envio,
+                new BigDecimal("1200.500"), BigDecimal.ZERO, BigDecimal.ZERO, Dinero.de("0.10"), "operador", AHORA));
+        assertThat(liquidaciones.buscarPorEnvio(envio.idEnvio())).isPresent();
+        assertThat(liquidaciones.buscarPorId(liquidacion.idLiquidacion())).isPresent();
+        assertThat(liquidaciones.listar(0, 50)).isNotEmpty();
+
+        Pago pago = pagos.guardarNuevo(Pago.nuevo(liquidacion, "comprador@ejemplo.pe", "clave-" + cifras(8), AHORA));
+        assertThat(pagos.existePendienteDe(liquidacion.idLiquidacion())).isTrue();
+        pagos.actualizar(pago.aplicar(ResultadoCobro.aprobado("cargo-" + cifras(6), "Visa", "4242", Map.of()), AHORA));
+        assertThat(pagos.existeAprobadoDe(liquidacion.idLiquidacion())).isTrue();
+        assertThat(pagos.ultimoDeLiquidacion(liquidacion.idLiquidacion())).isPresent();
+        assertThat(pagos.buscarPorClave(pago.claveIdempotencia())).isPresent();
+        assertThat(pagos.listar(0, 50)).isNotEmpty();
+
+        byte[] pdf = {'%', 'P', 'D', 'F', '-', '1', '.', '7'};
+        int numero = Integer.parseInt(cifras(6)) + 1;
+        BoletaSunat boleta = boletas.guardar(BoletaSunat.registrar(pago.idPago(), "EB01", numero, HOY, pdf, "dueno",
+                AHORA, HOY), pdf);
+
+        assertThat(boleta.idBoletaSunat()).isNotNull();
+        assertThat(boletas.buscarPorPago(pago.idPago())).map(BoletaSunat::numeroCompleto).contains("EB01-" + numero);
+        assertThat(boletas.existeNumero("EB01", numero)).isTrue();
+        assertThat(boletas.pdfDePago(pago.idPago())).contains(pdf);
+        assertThat(boletas.listar()).extracting(BoletaSunat::idPago).contains(pago.idPago());
     }
 }

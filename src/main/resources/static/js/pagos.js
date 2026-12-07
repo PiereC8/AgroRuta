@@ -43,11 +43,15 @@
     }
 
     /** El PDF lo arma AgroRuta (el del proveedor suma el IGV a una línea exonerada). */
-    async function descargarPdf(idPago, boton) {
+    function descargarPdf(idPago, boton) {
+        return descargar('/api/pagos/' + idPago + '/comprobante.pdf', boton);
+    }
+
+    async function descargar(ruta, boton) {
         boton.disabled = true;
         try {
             const token = sessionStorage.getItem('agroruta.token');
-            const respuesta = await fetch('/api/pagos/' + idPago + '/comprobante.pdf',
+            const respuesta = await fetch(ruta,
                 {headers: {'Authorization': 'Bearer ' + token}, cache: 'no-store'});
             if (!respuesta.ok) {
                 const datos = await respuesta.json().catch(() => null);
@@ -74,14 +78,18 @@
     }
 
     async function verComprobante(pago) {
-        const contenido = el('div');
+        const contenedor = el('div');
+        const contenido = el('div', 'bloque');
+        const parteBoleta = el('div', 'bloque');
         contenido.appendChild(el('p', 'suave', 'Cargando…'));
-        const cerrado = window.Ui.detalle({titulo: 'Comprobante del pago ' + pago.idPago, contenido});
+        contenedor.append(contenido, parteBoleta);
+        pintarBoletaSunat(pago, parteBoleta);
+        const cerrado = window.Ui.detalle({titulo: 'Comprobante del pago ' + pago.idPago, contenido: contenedor});
 
         async function pintar(comprobante) {
             const [estado, tono] = ESTADOS_COMPROBANTE[comprobante.estadoComprobante]
                 || [comprobante.estadoComprobante, 'neutro'];
-            contenido.replaceChildren();
+            contenido.replaceChildren(el('h3', null, 'Comprobante del sistema'));
             const cifras = el('div', 'cifras-liquidacion');
             const tipo = el('div', 'tarjeta');
             tipo.append(el('div', 'tarjeta__titulo', comprobante.tipoComprobante === 'FACTURA' ? 'Factura' : 'Boleta'),
@@ -130,6 +138,115 @@
                 error.estado === 404 ? 'Este pago todavía no tiene comprobante.' : error.message));
         }
         await cerrado;
+    }
+
+    /** Fecha de hoy en Lima, como la pide un campo de fecha (AAAA-MM-DD). */
+    const hoyEnLima = () => new Date().toLocaleDateString('en-CA', {timeZone: 'America/Lima'});
+
+    function leerBase64(archivo) {
+        return new Promise((resolver, rechazar) => {
+            const lector = new FileReader();
+            lector.onload = () => resolver(String(lector.result).split(',')[1] || '');
+            lector.onerror = () => rechazar(new Error('No se pudo leer el archivo. Vuelve a elegirlo.'));
+            lector.readAsDataURL(archivo);
+        });
+    }
+
+    function campo(etiqueta, entrada) {
+        const caja = el('div', 'campo');
+        const rotulo = el('label', 'campo__etiqueta', etiqueta);
+        rotulo.htmlFor = entrada.id;
+        caja.append(rotulo, entrada);
+        return caja;
+    }
+
+    function entradaDe(id, tipo, marcador) {
+        const entrada = el('input', 'campo__entrada');
+        entrada.id = id;
+        entrada.type = tipo;
+        entrada.autocomplete = 'off';
+        if (marcador) {
+            entrada.placeholder = marcador;
+        }
+        return entrada;
+    }
+
+    /**
+     * Boleta emitida a mano en SUNAT (SOL o la app Emprender). Convive con el comprobante del sistema: este puede ser
+     * simulado, y la boleta de SUNAT es la que vale ante SUNAT.
+     */
+    function pintarBoletaSunat(pago, contenedor) {
+        contenedor.replaceChildren(el('h3', null, 'Boleta de SUNAT'));
+        const boleta = boletasPorPago.get(pago.idPago);
+        if (boleta) {
+            const datos = el('dl', 'datos');
+            datos.append(el('dt', null, 'Número'), el('dd', null, boleta.numero),
+                el('dt', null, 'Emitida el'), el('dd', null, window.Ui.dia(boleta.fechaEmision)),
+                el('dt', null, 'Registrada por'), el('dd', null, boleta.usuarioRegistro));
+            const pdf = window.Ui.boton('Descargar boleta de SUNAT', 'boton-secundario',
+                () => descargar('/api/pagos/' + pago.idPago + '/boleta-sunat.pdf', pdf));
+            contenedor.append(datos, pdf);
+            return;
+        }
+        contenedor.appendChild(el('p', 'suave', 'Emite la boleta en SUNAT (SOL o la app Emprender) por '
+            + window.Ui.dinero(pago.monto) + ' y regístrala aquí con el PDF que te da SUNAT. '
+            + 'El comprador podrá descargarla desde su página de pago.'));
+        const serie = entradaDe('boleta-serie', 'text', 'EB01');
+        serie.maxLength = 4;
+        const numero = entradaDe('boleta-numero', 'text', '15');
+        numero.inputMode = 'numeric';
+        const fecha = entradaDe('boleta-fecha', 'date');
+        fecha.value = hoyEnLima();
+        fecha.max = hoyEnLima();
+        const archivo = entradaDe('boleta-pdf', 'file');
+        archivo.accept = 'application/pdf,.pdf';
+        const nota = el('p', 'suave');
+        nota.setAttribute('aria-live', 'polite');
+        const registrar = window.Ui.boton('Registrar boleta', '', async () => {
+            const elegido = archivo.files && archivo.files[0];
+            if (!/^[A-Za-z0-9]{4}$/.test(serie.value.trim())) {
+                nota.textContent = 'La serie tiene 4 letras o números, como EB01.';
+                serie.focus();
+                return;
+            }
+            if (!/^\d{1,8}$/.test(numero.value.trim())) {
+                nota.textContent = 'Escribe el número de la boleta, solo con cifras.';
+                numero.focus();
+                return;
+            }
+            if (!fecha.value) {
+                nota.textContent = 'Elige la fecha en que emitiste la boleta.';
+                fecha.focus();
+                return;
+            }
+            if (!elegido) {
+                nota.textContent = 'Adjunta el PDF de la boleta que te dio SUNAT.';
+                archivo.focus();
+                return;
+            }
+            if (elegido.size > 2 * 1024 * 1024) {
+                nota.textContent = 'El PDF pesa más de 2 MB.';
+                return;
+            }
+            registrar.disabled = true;
+            nota.textContent = 'Guardando…';
+            try {
+                const guardada = await window.Api.pedir('/api/pagos/' + pago.idPago + '/boleta-sunat', {
+                    metodo: 'POST',
+                    cuerpo: {serie: serie.value.trim().toUpperCase(), numero: Number(numero.value.trim()),
+                        fechaEmision: fecha.value, pdfBase64: await leerBase64(elegido)}
+                });
+                boletasPorPago.set(pago.idPago, guardada);
+                window.Ui.aviso('Boleta ' + guardada.numero + ' registrada');
+                pintarBoletaSunat(pago, contenedor);
+                pintarPagos();
+            } catch (error) {
+                nota.textContent = error.message;
+                registrar.disabled = false;
+            }
+        });
+        contenedor.append(campo('Serie', serie), campo('Número', numero), campo('Fecha de emisión', fecha),
+            campo('PDF de la boleta', archivo), registrar, nota);
     }
 
     /** El último correo con el que pagó ese comprador, para no escribirlo de nuevo. */
@@ -248,6 +365,7 @@
     }
 
     let pagos = [];
+    let boletasPorPago = new Map();
     const MEDIOS = {visa: 'Visa', mastercard: 'Mastercard', amex: 'American Express', diners: 'Diners',
         paypal: 'PayPal', pagoefectivo: 'PagoEfectivo'};
     const filtros = window.Ui.barraFiltros($('barra-filtros'), [
@@ -282,7 +400,14 @@
                 (ESTADOS_PAGO[p.estadoPago] || [])[1])},
             {titulo: 'Medio de pago', valor: medioDePago},
             {titulo: 'Correo', clase: 'largo', valor: (p) => p.emailPagador},
-            {titulo: 'Fecha', valor: (p) => window.Ui.fecha(p.fechaActualizacion)}
+            {titulo: 'Fecha', valor: (p) => window.Ui.fecha(p.fechaActualizacion)},
+            {titulo: 'Boleta SUNAT', valor: (p) => {
+                if (p.estadoPago !== 'APROBADO') {
+                    return '—';
+                }
+                const boleta = boletasPorPago.get(p.idPago);
+                return boleta ? boleta.numero : window.Ui.etiqueta('Falta', 'espera');
+            }}
         ], visibles, {
             vacio: filtrando ? {titulo: 'Ningún pago coincide', texto: 'Cambia la búsqueda o pulsa «Limpiar».'}
                 : {titulo: 'Aún no hay pagos', texto: 'Cuando un comprador pague con su enlace, aparecerá aquí.'},
@@ -296,9 +421,12 @@
         try {
             let liquidaciones;
             let todosLosPagos;
-            [pedidos, compradores, liquidaciones, todosLosPagos] = await Promise.all([
+            let boletas;
+            [pedidos, compradores, liquidaciones, todosLosPagos, boletas] = await Promise.all([
                 window.Ui.cargarTodo('/api/pedidos'), window.Api.pedir('/api/compradores'),
-                window.Ui.cargarTodo('/api/liquidaciones'), window.Ui.cargarTodo('/api/pagos')]);
+                window.Ui.cargarTodo('/api/liquidaciones'), window.Ui.cargarTodo('/api/pagos'),
+                window.Api.pedir('/api/pagos/boletas-sunat')]);
+            boletasPorPago = new Map(boletas.map((b) => [b.idPago, b]));
             pintarPorCobrar(liquidaciones, todosLosPagos);
             pagos = todosLosPagos;
             filtros.opciones('medio', window.Ui.opcionesUnicas(pagos, medioClave,

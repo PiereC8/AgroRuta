@@ -6,9 +6,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import pe.agroruta.application.service.*;
+import pe.agroruta.application.service.BoletaSunatService;
 import pe.agroruta.domain.port.in.*;
 import pe.agroruta.domain.model.*;
+import pe.agroruta.domain.port.in.BoletaSunatUseCase;
 import pe.agroruta.domain.port.out.*;
+import pe.agroruta.domain.port.out.BoletaSunatRepositoryPort;
 
 /**
  * Punto de composicion del modulo. Cobro y comprobantes: pago del pedido, conciliacion, comprobantes y consultas de pagos.
@@ -88,5 +91,12 @@ public class CobroConfig {
     ConsultarPagosUseCase consultarPagosUseCase(PagoRepositoryPort pagos, ComprobanteRepositoryPort comprobantes,
                                                 LiquidacionRepositoryPort liquidaciones) {
         return new ConsultarPagosService(pagos, comprobantes, liquidaciones);
+    }
+
+    @Bean
+    BoletaSunatUseCase boletaSunatUseCase(
+            BoletaSunatRepositoryPort boletas, PagoRepositoryPort pagos,
+            EnvioRepositoryPort envios, LiquidacionRepositoryPort liquidaciones, Clock reloj) {
+        return new BoletaSunatService(boletas, pagos, envios, liquidaciones, reloj);
     }
 }

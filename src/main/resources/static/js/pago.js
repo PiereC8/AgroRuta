@@ -185,10 +185,34 @@
         }
     }
 
-    async function descargarPdf(boton) {
+    /** La boleta que el negocio emitió en SUNAT y registró en AgroRuta, si ya la tiene. */
+    async function pintarBoletaSunat() {
+        mostrar('comp-sunat', false);
+        try {
+            const respuesta = await fetch('/api/publico/pago/boleta-sunat',
+                {headers: {'X-Token-Seguimiento': token}, cache: 'no-store'});
+            if (!respuesta.ok) {
+                return;
+            }
+            const boleta = await respuesta.json();
+            mostrar('zona-comprobante', true);
+            mostrar('comp-sunat', true);
+            $('comp-sunat-numero').textContent = boleta.numero;
+            const boton = document.createElement('button');
+            boton.type = 'button';
+            boton.className = 'boton';
+            boton.textContent = 'Descargar boleta de SUNAT';
+            boton.addEventListener('click', () => descargarPdf(boton, '/api/publico/pago/boleta-sunat.pdf'));
+            $('comp-sunat-enlaces').replaceChildren(boton);
+        } catch (e) {
+            // Sin conexión: se queda solo con el comprobante del sistema.
+        }
+    }
+
+    async function descargarPdf(boton, ruta) {
         boton.disabled = true;
         try {
-            const respuesta = await fetch('/api/publico/pago/comprobante.pdf',
+            const respuesta = await fetch(ruta || '/api/publico/pago/comprobante.pdf',
                 {headers: {'X-Token-Seguimiento': token}, cache: 'no-store'});
             if (!respuesta.ok) {
                 const cuerpo = await respuesta.json().catch(() => ({}));
@@ -224,6 +248,7 @@
             mostrar('zona-pago', false);
             resumen('Este pedido ya está pagado. ¡Gracias!', 'ok');
             pintarComprobante(datos.comprobante);
+            pintarBoletaSunat();
         } else if (ultimo && ultimo.estadoPago === 'PENDIENTE' && ultimo.marcaTarjeta === 'PagoEfectivo') {
             mostrar('zona-pago', false);
             resumen('Tienes un código de pago pendiente. No pagues de nuevo con otro medio.', 'aviso');

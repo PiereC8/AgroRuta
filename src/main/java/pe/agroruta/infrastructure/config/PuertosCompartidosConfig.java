@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import pe.agroruta.domain.port.out.*;
+import pe.agroruta.domain.port.out.BoletaSunatRepositoryPort;
 import pe.agroruta.infrastructure.adapter.out.cache.MemoriaConExpiracion;
 import pe.agroruta.infrastructure.adapter.out.cache.PreciosDestinoPortConCache;
 import pe.agroruta.infrastructure.adapter.out.cache.TarifaPortConCache;
@@ -23,6 +24,7 @@ import pe.agroruta.infrastructure.adapter.out.persistence.TarifaManualJdbcAdapte
 import pe.agroruta.infrastructure.adapter.out.persistence.BaseNegocioAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CobroPedidoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CompradorJdbcAdapter;
+import pe.agroruta.infrastructure.adapter.out.persistence.BoletaSunatJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.ComprobanteJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.ConstanciaConsentimientoJdbcAdapter;
 import pe.agroruta.infrastructure.adapter.out.persistence.CondicionesDestinoJdbcAdapter;
@@ -128,6 +130,12 @@ public class PuertosCompartidosConfig {
     @Bean
     ConstanciaConsentimientoPort constanciaConsentimientoPort(@Qualifier("negociosDataSource") DataSource negocios) {
         return new ConstanciaConsentimientoJdbcAdapter(negocios);
+    }
+
+    @Bean
+    BoletaSunatRepositoryPort boletaSunatRepositoryPort(
+            @Qualifier("negociosDataSource") DataSource negocios) {
+        return new BoletaSunatJdbcAdapter(negocios);
     }
 
     @Bean
