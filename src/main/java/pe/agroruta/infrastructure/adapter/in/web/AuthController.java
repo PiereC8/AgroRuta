@@ -43,7 +43,7 @@ public class AuthController {
         this.urlPublica = urlPublica.endsWith("/") ? urlPublica.substring(0, urlPublica.length() - 1) : urlPublica;
     }
 
-    /** Un reto nuevo del captcha «Gira el camión». Es POST para que cuente en el límite de intentos por minuto. */
+    /** Un reto nuevo del captcha «Desliza la pieza». Es POST para que cuente en el límite de intentos por minuto. */
     @PostMapping("/captcha")
     public ResponseEntity<CaptchaUseCase.Reto> nuevoCaptcha() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(captcha.nuevo());
@@ -93,7 +93,7 @@ public class AuthController {
                 solicitud.claveNueva());
     }
 
-    /** {@code idReto} y {@code posicion}: el captcha resuelto (hacia dónde quedó el camión). */
+    /** {@code idReto} y {@code posicion}: el captcha resuelto (hasta dónde se deslizó la pieza). */
     public record LoginSolicitud(String identificadorNegocio, @NotBlank String nombreUsuario,
                                  @NotBlank String clave, @Size(max = 100) String idReto, Integer posicion) {
     }

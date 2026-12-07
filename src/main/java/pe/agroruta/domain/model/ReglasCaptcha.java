@@ -3,28 +3,34 @@ package pe.agroruta.domain.model;
 import java.time.Duration;
 
 /**
- * Captcha «Gira el camión»: el camión está al centro y la bandera del destino en el borde. La persona gira el camión
- * de 30 en 30 grados hasta que mire a la bandera. Funciones puras, sin estado.
+ * Captcha «Desliza la pieza»: una vista aérea de parcelas con un hueco y una pieza recortada de ese hueco. La persona
+ * desliza la pieza de izquierda a derecha hasta que encaje. Funciones puras, sin estado.
  */
 public final class ReglasCaptcha {
 
-    /** Doce direcciones, como las horas del reloj: al azar se acierta 1 de cada 12. */
-    public static final int POSICIONES = 12;
-    public static final int GRADOS_POR_PASO = 360 / POSICIONES;
+    /** Tamaño de la imagen, en píxeles. */
+    public static final int ANCHO = 300;
+    public static final int ALTO = 150;
+    /** Lado del cuadrado de la pieza, sin contar las salientes redondas. */
+    public static final int LADO_PIEZA = 40;
+    /** Lo que sobresalen las salientes de la pieza (arriba y a la derecha). */
+    public static final int SALIENTE = 8;
+    /** Ancho y alto del recuadro que ocupa la pieza completa. */
+    public static final int CAJA_PIEZA = LADO_PIEZA + SALIENTE;
+    /** Píxeles de error que se aceptan al encajar: al azar se acierta menos de 1 de cada 20. */
+    public static final int TOLERANCIA = 4;
+    /** El hueco nunca queda pegado a la izquierda, donde empieza la pieza. */
+    public static final int HUECO_MINIMO = 90;
+    public static final int HUECO_MAXIMO = ANCHO - CAJA_PIEZA - 8;
     public static final Duration VIGENCIA = Duration.ofMinutes(3);
 
-    public static final String INCORRECTO = "El camión no apunta a la bandera. Gíralo hasta que mire hacia ella "
-            + "y vuelve a intentarlo.";
+    public static final String INCORRECTO = "La pieza no encaja en el hueco. Deslízala hasta que calce y vuelve a "
+            + "intentarlo.";
 
     private ReglasCaptcha() {
     }
 
-    /** Lleva cualquier número de pasos (también negativos) a una de las 12 posiciones. */
-    public static int normalizar(int posicion) {
-        return Math.floorMod(posicion, POSICIONES);
-    }
-
-    public static boolean apunta(int posicionCamion, int posicionBandera) {
-        return normalizar(posicionCamion) == normalizar(posicionBandera);
+    public static boolean encaja(int posicionPieza, int posicionHueco) {
+        return Math.abs(posicionPieza - posicionHueco) <= TOLERANCIA;
     }
 }

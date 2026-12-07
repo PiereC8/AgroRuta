@@ -1,13 +1,13 @@
 'use strict';
 
 /**
- * Captcha «Gira el camión»: el servidor manda una imagen del campo con una bandera en el borde y el camión empieza
- * mirando a otro lado. La persona lo gira (botones, flechas del teclado o un clic hacia donde quiere que mire) y al
- * enviar el formulario va hacia dónde quedó. La respuesta correcta nunca llega al navegador.
+ * Captcha «Desliza la pieza»: el servidor manda una vista aérea de parcelas con un hueco y la pieza recortada. La
+ * persona la desliza con el control de abajo (mouse, dedo o flechas del teclado) hasta que encaje, y al enviar el
+ * formulario va hasta dónde la dejó. La posición del hueco nunca llega al navegador.
  */
 window.Captcha = (function () {
     const NS = 'http://www.w3.org/2000/svg';
-    const LADO = 240;
+    const INCORRECTO = 'La pieza no encaja';
 
     const el = (etiqueta, clase, texto) => {
         const e = document.createElement(etiqueta);
@@ -28,28 +28,21 @@ window.Captcha = (function () {
         return e;
     }
 
-    /** Camión visto desde arriba, con la cabina hacia arriba (posición 0). */
-    function dibujarCamion() {
-        const dibujo = svg('svg', {viewBox: '0 0 ' + LADO + ' ' + LADO, class: 'captcha__camion', 'aria-hidden': 'true'});
-        const grupo = svg('g', {});
-        const partes = [
-            ['rect', {x: 101, y: 92, width: 6, height: 12, rx: 2, fill: '#2b2b2b'}],
-            ['rect', {x: 133, y: 92, width: 6, height: 12, rx: 2, fill: '#2b2b2b'}],
-            ['rect', {x: 99, y: 128, width: 6, height: 14, rx: 2, fill: '#2b2b2b'}],
-            ['rect', {x: 135, y: 128, width: 6, height: 14, rx: 2, fill: '#2b2b2b'}],
-            ['rect', {x: 99, y: 146, width: 6, height: 14, rx: 2, fill: '#2b2b2b'}],
-            ['rect', {x: 135, y: 146, width: 6, height: 14, rx: 2, fill: '#2b2b2b'}],
-            ['rect', {x: 103, y: 112, width: 34, height: 54, rx: 3, fill: '#1f5a33'}],
-            ['rect', {x: 105, y: 84, width: 30, height: 26, rx: 6, fill: '#e3a52a'}],
-            ['rect', {x: 109, y: 88, width: 22, height: 8, rx: 2, fill: '#d7ebf5'}],
-            ['path', {d: 'M120 66 L128 78 L112 78 Z', fill: '#e3a52a'}]
-        ];
-        for (const [etiqueta, atributos] of partes) {
-            grupo.appendChild(svg(etiqueta, atributos));
+    /** Icono de trazos (sin estilos en línea, por la CSP). */
+    function icono(trazos, clase) {
+        const dibujo = svg('svg', {viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor',
+            'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+            class: clase || ''});
+        for (const d of trazos) {
+            dibujo.appendChild(svg('path', {d}));
         }
-        dibujo.appendChild(grupo);
-        return {dibujo, grupo};
+        return dibujo;
     }
+
+    const ICONOS = {
+        escudo: ['M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z', 'M9 12l2 2 4-4'],
+        otro: ['M21 12a9 9 0 0 1-15.5 6.2', 'M3 12a9 9 0 0 1 15.5-6.2', 'M18 3v3.5h-3.5', 'M6 21v-3.5h3.5']
+    };
 
     /**
      * @param contenedor elemento vacío donde va el captcha
@@ -61,54 +54,54 @@ window.Captcha = (function () {
         contenedor.classList.add('captcha');
         const id = 'captcha-' + Math.random().toString(36).slice(2, 8);
 
-        const titulo = el('p', 'campo__etiqueta', 'Gira el camión hasta que apunte a la bandera');
+        const cabecera = el('div', 'captcha__cabecera');
+        const textos = el('div');
+        const titulo = el('p', 'captcha__titulo', 'Verificación de seguridad');
         titulo.id = id + '-titulo';
-        const escena = el('div', 'captcha__escena');
-        escena.tabIndex = 0;
-        escena.setAttribute('role', 'group');
-        escena.setAttribute('aria-labelledby', titulo.id);
-        const imagen = el('img', 'captcha__campo');
-        imagen.alt = 'Campo visto desde arriba, con una bandera en el borde y el camión al centro';
-        imagen.width = LADO;
-        imagen.height = LADO;
-        const camion = dibujarCamion();
-        escena.append(imagen, camion.dibujo);
+        const instruccion = el('p', 'captcha__instruccion', 'Desliza la pieza hasta que encaje en el hueco.');
+        instruccion.id = id + '-instruccion';
+        textos.append(titulo, instruccion);
+        cabecera.append(icono(ICONOS.escudo, 'captcha__escudo'), textos);
 
-        const izquierda = el('button', 'boton boton-secundario', '↺ Izquierda');
-        izquierda.type = 'button';
-        izquierda.setAttribute('aria-label', 'Girar el camión a la izquierda');
-        const derecha = el('button', 'boton boton-secundario', 'Derecha ↻');
-        derecha.type = 'button';
-        derecha.setAttribute('aria-label', 'Girar el camión a la derecha');
-        const otro = el('button', 'captcha__otro', 'Otro reto');
-        otro.type = 'button';
-        const controles = el('div', 'captcha__controles');
-        controles.append(izquierda, derecha, otro);
+        // Lienzo SVG: la pieza se mueve cambiando su atributo x (la CSP no deja estilos en línea).
+        const lienzo = svg('svg', {class: 'captcha__lienzo', viewBox: '0 0 300 150', role: 'img',
+            'aria-label': 'Vista aérea de parcelas con un hueco y una pieza para encajar'});
+        const fondo = svg('image', {x: 0, y: 0, width: 300, height: 150, preserveAspectRatio: 'none'});
+        const pieza = svg('image', {class: 'captcha__pieza', x: 0, y: 0, width: 48, height: 48});
+        lienzo.append(fondo, pieza);
+        const marco = el('div', 'captcha__marco');
+        marco.appendChild(lienzo);
 
-        const ayuda = el('span', 'campo__ayuda', 'Usa los botones, las flechas del teclado o toca la bandera.');
+        const deslizador = el('input', 'captcha__deslizador');
+        deslizador.type = 'range';
+        deslizador.min = '0';
+        deslizador.value = '0';
+        deslizador.step = '1';
+        deslizador.disabled = true;
+        deslizador.setAttribute('aria-labelledby', titulo.id);
+
+        const cuerpo = el('div', 'captcha__cuerpo');
+        cuerpo.append(marco, deslizador);
+
+        const ayuda = el('span', 'captcha__ayuda', 'También con las flechas del teclado.');
         ayuda.id = id + '-ayuda';
-        escena.setAttribute('aria-describedby', ayuda.id);
-        const error = el('span', 'campo__error oculto');
+        deslizador.setAttribute('aria-describedby', instruccion.id + ' ' + ayuda.id);
+        const otro = el('button', 'captcha__otro');
+        otro.type = 'button';
+        otro.append(icono(ICONOS.otro), document.createTextNode('Otro reto'));
+        const pie = el('div', 'captcha__pie');
+        pie.append(ayuda, otro);
+
+        const error = el('span', 'campo__error captcha__error oculto');
         error.setAttribute('role', 'alert');
-        contenedor.append(titulo, escena, controles, ayuda, error);
+        contenedor.append(cabecera, cuerpo, pie, error);
 
         let reto = null;
-        let posicion = 0;
-        let giro = 0;
+        let movido = false;
 
-        function pintar() {
-            camion.grupo.setAttribute('transform', 'rotate(' + giro + ' ' + LADO / 2 + ' ' + LADO / 2 + ')');
-        }
-
-        function girar(pasos) {
-            if (!reto) {
-                return;
-            }
-            posicion = ((posicion + pasos) % reto.posiciones + reto.posiciones) % reto.posiciones;
-            // Se acumula el giro (no se vuelve a 0) para que el camión no dé la vuelta larga.
-            giro += pasos * 360 / reto.posiciones;
-            pintar();
-            mostrarError(null);
+        function mover() {
+            pieza.setAttribute('x', deslizador.value);
+            deslizador.setAttribute('aria-valuetext', 'Pieza a ' + deslizador.value + ' de ' + deslizador.max);
         }
 
         function mostrarError(mensaje) {
@@ -120,65 +113,56 @@ window.Captcha = (function () {
         async function cargar() {
             mostrarError(null);
             otro.disabled = true;
+            deslizador.disabled = true;
+            contenedor.classList.add('captcha--cargando');
             try {
                 reto = await window.Api.pedir('/api/auth/captcha', {metodo: 'POST', sinRedireccion: true});
-                imagen.src = 'data:image/png;base64,' + reto.imagen;
-                posicion = reto.posicionInicial;
-                giro = posicion * 360 / reto.posiciones;
-                pintar();
+                lienzo.setAttribute('viewBox', '0 0 ' + reto.ancho + ' ' + reto.alto);
+                fondo.setAttribute('width', reto.ancho);
+                fondo.setAttribute('height', reto.alto);
+                fondo.setAttribute('href', 'data:image/png;base64,' + reto.fondo);
+                pieza.setAttribute('width', reto.ladoPieza);
+                pieza.setAttribute('height', reto.ladoPieza);
+                pieza.setAttribute('y', reto.alturaPieza);
+                pieza.setAttribute('href', 'data:image/png;base64,' + reto.pieza);
+                deslizador.max = String(reto.ancho - reto.ladoPieza);
+                deslizador.value = '0';
+                movido = false;
+                mover();
+                deslizador.disabled = false;
             } catch (e) {
                 reto = null;
                 mostrarError('No se pudo cargar el reto. Pulsa «Otro reto».');
             } finally {
                 otro.disabled = false;
+                contenedor.classList.remove('captcha--cargando');
             }
         }
 
-        izquierda.addEventListener('click', () => girar(-1));
-        derecha.addEventListener('click', () => girar(1));
+        deslizador.addEventListener('input', () => {
+            movido = true;
+            mover();
+            mostrarError(null);
+        });
         otro.addEventListener('click', cargar);
-        escena.addEventListener('keydown', (evento) => {
-            if (evento.key === 'ArrowLeft' || evento.key === 'ArrowUp') {
-                evento.preventDefault();
-                girar(-1);
-            } else if (evento.key === 'ArrowRight' || evento.key === 'ArrowDown') {
-                evento.preventDefault();
-                girar(1);
-            }
-        });
-        // Un clic en la escena gira el camión hacia ese punto (por el camino más corto).
-        escena.addEventListener('click', (evento) => {
-            if (!reto) {
-                return;
-            }
-            const caja = escena.getBoundingClientRect();
-            const x = evento.clientX - caja.left - caja.width / 2;
-            const y = evento.clientY - caja.top - caja.height / 2;
-            if (Math.hypot(x, y) < caja.width * 0.12) {
-                return;
-            }
-            const grados = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
-            const destino = Math.round(grados / (360 / reto.posiciones)) % reto.posiciones;
-            let pasos = destino - posicion;
-            if (pasos > reto.posiciones / 2) {
-                pasos -= reto.posiciones;
-            } else if (pasos < -reto.posiciones / 2) {
-                pasos += reto.posiciones;
-            }
-            girar(pasos);
-        });
 
         return {
             cargar,
-            respuesta: () => reto ? {idReto: reto.idReto, posicion} : null,
+            /** null si el reto no cargó o si la pieza no se movió. */
+            respuesta: () => reto && movido ? {idReto: reto.idReto, posicion: Number(deslizador.value)} : null,
             error: (mensaje) => {
                 mostrarError(mensaje);
-                if (mensaje) {
-                    escena.focus();
+                if (mensaje && !deslizador.disabled) {
+                    deslizador.focus();
                 }
             }
         };
     }
 
-    return {crear};
+    /** ¿El servidor rechazó el captcha? (y no la clave u otra cosa). */
+    function esError(error) {
+        return error.estado === 400 && typeof error.message === 'string' && error.message.startsWith(INCORRECTO);
+    }
+
+    return {crear, esError};
 })();

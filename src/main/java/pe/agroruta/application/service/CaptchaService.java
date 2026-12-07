@@ -13,8 +13,8 @@ import pe.agroruta.domain.port.out.GeneradorTokenPort;
 import pe.agroruta.domain.port.out.RetoCaptchaPort;
 
 /**
- * Arma el reto «Gira el camión» y lo revisa. La bandera va solo en la imagen; el navegador devuelve hacia dónde dejó
- * el camión y aquí se compara con la posición guardada.
+ * Arma el reto «Desliza la pieza» y lo revisa. El hueco va solo en la imagen; el navegador devuelve hasta dónde
+ * deslizó la pieza y aquí se compara con la posición guardada.
  */
 public class CaptchaService implements CaptchaUseCase {
 
@@ -35,20 +35,21 @@ public class CaptchaService implements CaptchaUseCase {
 
     @Override
     public Reto nuevo() {
-        int bandera = azar.nextInt(ReglasCaptcha.POSICIONES);
-        // El camión empieza mirando a otro lado: siempre hay que girarlo al menos una vez.
-        int inicial = ReglasCaptcha.normalizar(bandera + 1 + azar.nextInt(ReglasCaptcha.POSICIONES - 1));
+        int x = azar.nextInt(ReglasCaptcha.HUECO_MINIMO, ReglasCaptcha.HUECO_MAXIMO + 1);
+        int y = azar.nextInt(8, ReglasCaptcha.ALTO - ReglasCaptcha.CAJA_PIEZA - 8 + 1);
         Instant ahora = reloj.instant();
-        RetoCaptcha reto = new RetoCaptcha(generador.nuevoToken(), bandera, ahora.plus(ReglasCaptcha.VIGENCIA));
+        RetoCaptcha reto = new RetoCaptcha(generador.nuevoToken(), x, ahora.plus(ReglasCaptcha.VIGENCIA));
         retos.guardar(reto, ahora);
-        return new Reto(reto.idReto(), dibujo.dibujar(bandera), inicial, ReglasCaptcha.POSICIONES);
+        DibujoCaptchaPort.Dibujo imagenes = dibujo.dibujar(x, y);
+        return new Reto(reto.idReto(), imagenes.fondo(), imagenes.pieza(), y, ReglasCaptcha.ANCHO,
+                ReglasCaptcha.ALTO, ReglasCaptcha.CAJA_PIEZA);
     }
 
     @Override
-    public void comprobar(String idReto, Integer posicionCamion) {
+    public void comprobar(String idReto, Integer posicionPieza) {
         Instant ahora = reloj.instant();
         boolean resuelto = idReto != null && retos.tomar(idReto)
-                .filter(r -> r.resueltoCon(posicionCamion, ahora)).isPresent();
+                .filter(r -> r.resueltoCon(posicionPieza, ahora)).isPresent();
         if (!resuelto) {
             throw new DominioException(ReglasCaptcha.INCORRECTO);
         }

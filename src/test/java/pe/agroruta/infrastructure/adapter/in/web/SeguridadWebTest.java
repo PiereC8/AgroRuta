@@ -249,27 +249,31 @@ class SeguridadWebTest {
 
     @Test
     void pedir_un_reto_del_captcha_es_publico_y_no_se_guarda_en_cache() throws Exception {
-        when(captcha.nuevo()).thenReturn(new pe.agroruta.domain.port.in.CaptchaUseCase.Reto("reto-1", "iVBOR", 3, 12));
+        when(captcha.nuevo()).thenReturn(
+                new pe.agroruta.domain.port.in.CaptchaUseCase.Reto("reto-1", "iVBOR", "iVBOP", 37, 300, 150, 48));
 
         mvc.perform(post("/api/auth/captcha"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.idReto").value("reto-1"))
-                .andExpect(jsonPath("$.imagen").value("iVBOR"))
-                .andExpect(jsonPath("$.posicionInicial").value(3))
-                .andExpect(jsonPath("$.posiciones").value(12))
-                .andExpect(jsonPath("$.posicionBandera").doesNotExist());
+                .andExpect(jsonPath("$.fondo").value("iVBOR"))
+                .andExpect(jsonPath("$.pieza").value("iVBOP"))
+                .andExpect(jsonPath("$.alturaPieza").value(37))
+                .andExpect(jsonPath("$.ancho").value(300))
+                .andExpect(jsonPath("$.alto").value(150))
+                .andExpect(jsonPath("$.ladoPieza").value(48))
+                .andExpect(jsonPath("$.posicionHueco").doesNotExist());
     }
 
     @Test
     void sin_resolver_el_captcha_el_login_responde_400_y_ni_se_revisa_la_clave() throws Exception {
         doThrow(new DominioException(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO))
-                .when(captcha).comprobar("reto-1", 4);
+                .when(captcha).comprobar("reto-1", 140);
 
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"identificadorNegocio\":\"chacra_demo\",\"nombreUsuario\":\"x\",\"clave\":\"y\","
-                                + "\"idReto\":\"reto-1\",\"posicion\":4}"))
+                                + "\"idReto\":\"reto-1\",\"posicion\":140}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value(pe.agroruta.domain.model.ReglasCaptcha.INCORRECTO));
         org.mockito.Mockito.verifyNoInteractions(iniciarSesion);

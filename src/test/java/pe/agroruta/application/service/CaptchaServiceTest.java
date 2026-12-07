@@ -13,65 +13,75 @@ import org.junit.jupiter.api.Test;
 import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.ReglasCaptcha;
 import pe.agroruta.domain.port.in.CaptchaUseCase.Reto;
+import pe.agroruta.domain.port.out.DibujoCaptchaPort.Dibujo;
 import pe.agroruta.infrastructure.adapter.out.seguridad.RetosCaptchaEnMemoria;
 
 class CaptchaServiceTest {
 
     private final RelojMutable reloj = new RelojMutable(Instant.parse("2026-12-06T15:00:00Z"));
-    /** Guarda la posición que se mandó dibujar: es la única forma de saber dónde quedó la bandera. */
-    private int bandera = -1;
-    private final CaptchaService servicio = new CaptchaService(new RetosCaptchaEnMemoria(), posicion -> {
-        bandera = posicion;
-        return "imagen-" + posicion;
+    /** Guarda dónde se mandó dibujar el hueco: es la única forma de saberlo. */
+    private int huecoX = -1;
+    private int huecoY = -1;
+    private final CaptchaService servicio = new CaptchaService(new RetosCaptchaEnMemoria(), (x, y) -> {
+        huecoX = x;
+        huecoY = y;
+        return new Dibujo("fondo-" + x, "pieza-" + y);
     }, new Falsos.GeneradorTokenFalso(), new Random(7), reloj);
 
     @Test
-    void el_reto_trae_la_imagen_y_el_camion_nunca_empieza_mirando_a_la_bandera() {
-        for (int i = 0; i < 200; i++) {
+    void el_reto_trae_las_imagenes_y_la_altura_pero_no_la_posicion_del_hueco() {
+        for (int i = 0; i < 300; i++) {
             Reto reto = servicio.nuevo();
 
-            assertThat(reto.imagen()).isEqualTo("imagen-" + bandera);
-            assertThat(reto.posiciones()).isEqualTo(ReglasCaptcha.POSICIONES);
-            assertThat(reto.posicionInicial()).isBetween(0, ReglasCaptcha.POSICIONES - 1).isNotEqualTo(bandera);
-            assertThat(bandera).isBetween(0, ReglasCaptcha.POSICIONES - 1);
+            assertThat(reto.fondo()).isEqualTo("fondo-" + huecoX);
+            assertThat(reto.pieza()).isEqualTo("pieza-" + huecoY);
+            assertThat(reto.alturaPieza()).isEqualTo(huecoY);
+            assertThat(reto.ancho()).isEqualTo(ReglasCaptcha.ANCHO);
+            assertThat(reto.alto()).isEqualTo(ReglasCaptcha.ALTO);
+            assertThat(reto.ladoPieza()).isEqualTo(ReglasCaptcha.CAJA_PIEZA);
+            // El hueco nunca está donde empieza la pieza y la pieza cabe entera en la imagen.
+            assertThat(huecoX).isBetween(ReglasCaptcha.HUECO_MINIMO, ReglasCaptcha.HUECO_MAXIMO);
+            assertThat(huecoY).isBetween(0, ReglasCaptcha.ALTO - ReglasCaptcha.CAJA_PIEZA);
         }
     }
 
     @Test
-    void con_el_camion_hacia_la_bandera_pasa_y_el_reto_no_se_puede_volver_a_usar() {
+    void con_la_pieza_en_el_hueco_pasa_y_el_reto_no_se_puede_volver_a_usar() {
         Reto reto = servicio.nuevo();
 
-        assertThatCode(() -> servicio.comprobar(reto.idReto(), bandera)).doesNotThrowAnyException();
-        int posicion = bandera;
-        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), posicion))
+        assertThatCode(() -> servicio.comprobar(reto.idReto(), huecoX)).doesNotThrowAnyException();
+        int x = huecoX;
+        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), x))
                 .isInstanceOf(DominioException.class).hasMessage(ReglasCaptcha.INCORRECTO);
     }
 
     @Test
-    void una_vuelta_completa_de_mas_tambien_cuenta() {
-        Reto reto = servicio.nuevo();
-
-        assertThatCode(() -> servicio.comprobar(reto.idReto(), bandera + ReglasCaptcha.POSICIONES))
+    void acepta_unos_pixeles_de_error_hacia_cada_lado() {
+        Reto antes = servicio.nuevo();
+        assertThatCode(() -> servicio.comprobar(antes.idReto(), huecoX - ReglasCaptcha.TOLERANCIA))
+                .doesNotThrowAnyException();
+        Reto despues = servicio.nuevo();
+        assertThatCode(() -> servicio.comprobar(despues.idReto(), huecoX + ReglasCaptcha.TOLERANCIA))
                 .doesNotThrowAnyException();
     }
 
     @Test
-    void mirando_a_otro_lado_falla_y_gasta_el_reto() {
+    void lejos_del_hueco_falla_y_gasta_el_reto() {
         Reto reto = servicio.nuevo();
-        int correcta = bandera;
+        int x = huecoX;
 
-        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), correcta + 1))
+        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), x + ReglasCaptcha.TOLERANCIA + 1))
                 .isInstanceOf(DominioException.class).hasMessage(ReglasCaptcha.INCORRECTO);
         // No se puede seguir probando con el mismo reto hasta acertar.
-        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), correcta)).isInstanceOf(DominioException.class);
+        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), x)).isInstanceOf(DominioException.class);
     }
 
     @Test
     void sin_reto_sin_posicion_o_con_un_reto_inventado_falla() {
         Reto reto = servicio.nuevo();
 
-        assertThatThrownBy(() -> servicio.comprobar(null, bandera)).isInstanceOf(DominioException.class);
-        assertThatThrownBy(() -> servicio.comprobar("inventado", bandera)).isInstanceOf(DominioException.class);
+        assertThatThrownBy(() -> servicio.comprobar(null, huecoX)).isInstanceOf(DominioException.class);
+        assertThatThrownBy(() -> servicio.comprobar("inventado", huecoX)).isInstanceOf(DominioException.class);
         assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), null)).isInstanceOf(DominioException.class);
     }
 
@@ -80,7 +90,7 @@ class CaptchaServiceTest {
         Reto reto = servicio.nuevo();
         reloj.avanzar(ReglasCaptcha.VIGENCIA);
 
-        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), bandera)).isInstanceOf(DominioException.class);
+        assertThatThrownBy(() -> servicio.comprobar(reto.idReto(), huecoX)).isInstanceOf(DominioException.class);
     }
 
     @Test
@@ -88,6 +98,6 @@ class CaptchaServiceTest {
         Reto reto = servicio.nuevo();
         reloj.avanzar(ReglasCaptcha.VIGENCIA.minus(Duration.ofSeconds(1)));
 
-        assertThatCode(() -> servicio.comprobar(reto.idReto(), bandera)).doesNotThrowAnyException();
+        assertThatCode(() -> servicio.comprobar(reto.idReto(), huecoX)).doesNotThrowAnyException();
     }
 }

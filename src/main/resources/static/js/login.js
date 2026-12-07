@@ -82,11 +82,10 @@
         }
     }
 
-    // ---------- Captcha «Gira el camión» ----------
+    // ---------- Captcha «Desliza la pieza» ----------
     // Se carga cuando el servidor ya respondió. Cada reto sirve para un solo intento: después de cada «Entrar»
     // (salga bien o mal) se pide otro.
     const captcha = window.Captcha.crear($('captcha'));
-    const MENSAJE_CAPTCHA = 'El camión no apunta';
 
     despertar().then((listo) => {
         if (listo) {
@@ -146,7 +145,7 @@
             const reto = captcha.respuesta();
             if (!reto) {
                 await captcha.cargar();
-                captcha.error('Gira el camión hasta que apunte a la bandera y vuelve a pulsar «Entrar».');
+                captcha.error('Desliza la pieza hasta que encaje en el hueco y vuelve a pulsar «Entrar».');
                 return;
             }
             recargarCaptcha = true;
@@ -171,7 +170,7 @@
             }
             entrarConSesion(respuesta);
         } catch (error) {
-            if (error.estado === 400 && error.message.startsWith(MENSAJE_CAPTCHA)) {
+            if (window.Captcha.esError(error)) {
                 await captcha.cargar();
                 recargarCaptcha = false;
                 captcha.error(error.message);

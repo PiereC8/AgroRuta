@@ -3,16 +3,19 @@ package pe.agroruta.infrastructure.adapter.out.seguridad;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.Polygon;
 import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.QuadCurve2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.List;
 import java.util.random.RandomGenerator;
 
 import javax.imageio.ImageIO;
@@ -21,16 +24,21 @@ import pe.agroruta.domain.model.ReglasCaptcha;
 import pe.agroruta.domain.port.out.DibujoCaptchaPort;
 
 /**
- * Dibuja el campo del captcha en PNG (Java2D, sin fuentes). La bandera cae en su posición con un pequeño desvío al
- * azar, y alrededor hay árboles y piedras en otras posiciones, con tonos que cambian en cada reto: así la imagen
- * nunca es la misma y no basta con compararla contra 12 modelos.
+ * Dibuja el captcha «Desliza la pieza» en PNG (Java2D, sin fuentes): una vista aérea de parcelas con surcos, un camino
+ * y árboles, todo al azar en cada reto. Del dibujo se recorta la pieza y en su lugar queda el hueco oscurecido. Hay
+ * además un hueco falso, más tenue y a otra altura, para despistar a los programas que buscan el borde más marcado.
  */
 public class DibujoCaptchaPng implements DibujoCaptchaPort {
 
-    static final int LADO = 240;
-    private static final int CENTRO = LADO / 2;
-    private static final Color[] BANDERAS = {new Color(0xD6, 0x45, 0x45), new Color(0xE0, 0x60, 0x2F),
-        new Color(0xC9, 0x3A, 0x6B)};
+    static final int ANCHO = ReglasCaptcha.ANCHO;
+    static final int ALTO = ReglasCaptcha.ALTO;
+    static final int CAJA = ReglasCaptcha.CAJA_PIEZA;
+    private static final int LADO = ReglasCaptcha.LADO_PIEZA;
+    private static final int SALIENTE = ReglasCaptcha.SALIENTE;
+
+    /** Verdes y ocres de cultivo, vistos desde arriba. */
+    private static final int[][] CULTIVOS = {{0x7F, 0xA3, 0x5B}, {0x9B, 0xB8, 0x6A}, {0x5E, 0x8C, 0x4A},
+        {0xC9, 0xB4, 0x6F}, {0xA7, 0xB8, 0x6E}, {0x6F, 0x9A, 0x53}, {0xB8, 0xA2, 0x6A}};
 
     private final RandomGenerator azar;
 
@@ -39,27 +47,167 @@ public class DibujoCaptchaPng implements DibujoCaptchaPort {
     }
 
     @Override
-    public String dibujar(int posicionBandera) {
-        BufferedImage imagen = new BufferedImage(LADO, LADO, BufferedImage.TYPE_INT_ARGB);
+    public Dibujo dibujar(int x, int y) {
+        BufferedImage escena = escena();
+        Shape forma = forma(x, y);
+
+        BufferedImage pieza = new BufferedImage(CAJA, CAJA, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gp = pieza.createGraphics();
+        try {
+            suavizar(gp);
+            Shape propia = forma(0, 0);
+            gp.setClip(propia);
+            gp.drawImage(escena, -x, -y, null);
+            gp.setClip(null);
+            gp.setColor(new Color(255, 255, 255, 235));
+            gp.setStroke(new BasicStroke(2f));
+            gp.draw(propia);
+        } finally {
+            gp.dispose();
+        }
+
+        BufferedImage fondo = new BufferedImage(ANCHO, ALTO, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gf = fondo.createGraphics();
+        try {
+            suavizar(gf);
+            gf.drawImage(escena, 0, 0, null);
+            int[] falso = huecoFalso(x, y);
+            gf.setColor(new Color(0, 0, 0, 45 + azar.nextInt(20)));
+            gf.fill(forma(falso[0], falso[1]));
+            gf.setColor(new Color(0, 0, 0, 120));
+            gf.fill(forma);
+            gf.setColor(new Color(255, 255, 255, 210));
+            gf.setStroke(new BasicStroke(1.5f));
+            gf.draw(forma);
+        } finally {
+            gf.dispose();
+        }
+        return new Dibujo(png(fondo), png(pieza));
+    }
+
+    /**
+     * Pieza de rompecabezas: un cuadrado con una saliente arriba y otra a la derecha, y dos entrantes (izquierda y
+     * abajo). Ocupa un recuadro de {@code CAJA} por {@code CAJA} con la esquina en (x, y).
+     */
+    static Shape forma(int x, int y) {
+        Area area = new Area(new RoundRectangle2D.Double(0, SALIENTE, LADO, LADO, 6, 6));
+        area.add(new Area(circulo(LADO / 2.0, SALIENTE + 1.0, SALIENTE)));
+        area.add(new Area(circulo(LADO - 1.0, SALIENTE + LADO / 2.0, SALIENTE)));
+        area.subtract(new Area(circulo(0, SALIENTE + LADO / 2.0, 6)));
+        area.subtract(new Area(circulo(LADO / 2.0, SALIENTE + LADO, 6)));
+        return AffineTransform.getTranslateInstance(x, y).createTransformedShape(area);
+    }
+
+    private static Ellipse2D circulo(double cx, double cy, double r) {
+        return new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r);
+    }
+
+    /** Lejos del hueco de verdad: a otra altura y a más de una pieza de distancia. */
+    private int[] huecoFalso(int x, int y) {
+        int fx;
+        do {
+            fx = azar.nextInt(8, ANCHO - CAJA - 8 + 1);
+        } while (Math.abs(fx - x) < CAJA + 12);
+        int fy = y < ALTO / 2 - CAJA / 2 ? azar.nextInt(ALTO / 2, ALTO - CAJA - 4 + 1) : azar.nextInt(4, ALTO / 4 + 1);
+        return new int[] {fx, fy};
+    }
+
+    private BufferedImage escena() {
+        BufferedImage imagen = new BufferedImage(ANCHO, ALTO, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = imagen.createGraphics();
         try {
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            campo(g);
-            for (int posicion : posicionesDeRelleno(posicionBandera)) {
-                double angulo = angulo(posicion) + desvio(10);
-                double radio = 68 + azar.nextDouble() * 40;
-                if (azar.nextInt(4) == 0) {
-                    piedra(g, x(angulo, radio), y(angulo, radio));
-                } else {
-                    arbol(g, x(angulo, radio), y(angulo, radio));
-                }
-            }
-            double angulo = angulo(posicionBandera) + desvio(6);
-            double radio = 92 + desvio(6);
-            bandera(g, x(angulo, radio), y(angulo, radio));
+            suavizar(g);
+            g.setColor(tono(0xC8, 0xB8, 0x8E, 8));
+            g.fillRect(0, 0, ANCHO, ALTO);
+            parcelas(g);
+            camino(g);
+            arboles(g);
         } finally {
             g.dispose();
         }
+        return imagen;
+    }
+
+    /** Columnas de anchos distintos partidas en filas; cada parcela con su cultivo y sus surcos. */
+    private void parcelas(Graphics2D g) {
+        int x = -azar.nextInt(20);
+        while (x < ANCHO) {
+            int ancho = 45 + azar.nextInt(46);
+            int y = -azar.nextInt(15);
+            while (y < ALTO) {
+                int alto = 38 + azar.nextInt(43);
+                parcela(g, new Rectangle2D.Double(x + 2.0, y + 2.0, ancho - 4.0, alto - 4.0));
+                y += alto;
+            }
+            x += ancho;
+        }
+    }
+
+    private void parcela(Graphics2D g, Rectangle2D caja) {
+        int[] cultivo = CULTIVOS[azar.nextInt(CULTIVOS.length)];
+        Color color = tono(cultivo[0], cultivo[1], cultivo[2], 10);
+        g.setColor(color);
+        g.fill(caja);
+        Shape antes = g.getClip();
+        g.clip(caja);
+        g.setColor(color.darker());
+        g.setStroke(new BasicStroke(1.2f));
+        int paso = 5 + azar.nextInt(3);
+        int sentido = azar.nextInt(3);
+        int x0 = (int) caja.getX();
+        int y0 = (int) caja.getY();
+        int x1 = (int) caja.getMaxX();
+        int y1 = (int) caja.getMaxY();
+        int largo = (int) (caja.getWidth() + caja.getHeight());
+        for (int d = 0; d <= largo; d += paso) {
+            switch (sentido) {
+                case 0 -> g.drawLine(x0, y0 + d, x1, y0 + d);
+                case 1 -> g.drawLine(x0 + d, y0, x0 + d, y1);
+                default -> g.drawLine(x0 + d, y0, x0 + d - largo, y0 + largo);
+            }
+        }
+        g.setClip(antes);
+    }
+
+    private void camino(Graphics2D g) {
+        QuadCurve2D curva = new QuadCurve2D.Double(-10, 20 + azar.nextInt(ALTO - 40), ANCHO / 2.0,
+                azar.nextInt(ALTO), ANCHO + 10.0, 20 + azar.nextInt(ALTO - 40));
+        g.setColor(tono(0x8C, 0x7A, 0x5A, 6));
+        g.setStroke(new BasicStroke(11f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(curva);
+        g.setColor(tono(0xE6, 0xDC, 0xC3, 6));
+        g.setStroke(new BasicStroke(8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(curva);
+        g.setColor(new Color(255, 255, 255, 140));
+        g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[] {6f, 6f}, 0f));
+        g.draw(curva);
+    }
+
+    /** Grupos de árboles con su sombra. */
+    private void arboles(Graphics2D g) {
+        int grupos = 2 + azar.nextInt(3);
+        for (int i = 0; i < grupos; i++) {
+            int cx = azar.nextInt(ANCHO);
+            int cy = azar.nextInt(ALTO);
+            int cuantos = 3 + azar.nextInt(5);
+            for (int j = 0; j < cuantos; j++) {
+                int x = cx + azar.nextInt(-16, 17);
+                int y = cy + azar.nextInt(-10, 11);
+                int r = 3 + azar.nextInt(3);
+                g.setColor(new Color(0, 0, 0, 50));
+                g.fill(circulo(x + 2.0, y + 2.0, r));
+                g.setColor(tono(0x2F, 0x5E, 0x33, 12));
+                g.fill(circulo(x, y, r));
+            }
+        }
+    }
+
+    private static void suavizar(Graphics2D g) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+    }
+
+    private static String png(BufferedImage imagen) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try {
             ImageIO.write(imagen, "png", salida);
@@ -69,88 +217,11 @@ public class DibujoCaptchaPng implements DibujoCaptchaPort {
         return Base64.getEncoder().encodeToString(salida.toByteArray());
     }
 
-    /** De 3 a 5 lugares distintos del de la bandera para los árboles y piedras. */
-    private List<Integer> posicionesDeRelleno(int posicionBandera) {
-        List<Integer> libres = new ArrayList<>();
-        for (int p = 0; p < ReglasCaptcha.POSICIONES; p++) {
-            if (p != ReglasCaptcha.normalizar(posicionBandera)) {
-                libres.add(p);
-            }
-        }
-        List<Integer> elegidas = new ArrayList<>();
-        int cuantas = 3 + azar.nextInt(3);
-        for (int i = 0; i < cuantas; i++) {
-            elegidas.add(libres.remove(azar.nextInt(libres.size())));
-        }
-        return elegidas;
-    }
-
-    private void campo(Graphics2D g) {
-        g.setColor(tono(0xDC, 0xE8, 0xCF, 8));
-        g.fill(new Ellipse2D.Double(4, 4, LADO - 8.0, LADO - 8.0));
-        // Manchas de tierra y pasto: ruido para que la imagen cambie en cada reto.
-        for (int i = 0; i < 160; i++) {
-            double angulo = azar.nextDouble() * 2 * Math.PI;
-            double radio = Math.sqrt(azar.nextDouble()) * 110;
-            int x = (int) (CENTRO + radio * Math.sin(angulo));
-            int y = (int) (CENTRO - radio * Math.cos(angulo));
-            g.setColor(azar.nextBoolean() ? tono(0xB9, 0xCF, 0xA4, 20) : tono(0xD8, 0xC9, 0xA8, 20));
-            int tam = 2 + azar.nextInt(4);
-            g.fillOval(x, y, tam, tam);
-        }
-        // Camino circular y el claro del centro, donde va el camión.
-        g.setColor(tono(0xC9, 0xB8, 0x94, 10));
-        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {6f, 7f},
-                (float) azar.nextDouble() * 13));
-        g.draw(new Ellipse2D.Double(CENTRO - 92.0, CENTRO - 92.0, 184, 184));
-        g.setColor(new Color(0xF4, 0xF1, 0xE8));
-        g.fill(new Ellipse2D.Double(CENTRO - 44.0, CENTRO - 44.0, 88, 88));
-    }
-
-    private void bandera(Graphics2D g, int x, int y) {
-        g.setColor(new Color(0x4A, 0x3B, 0x2A));
-        g.fillOval(x - 4, y - 2, 8, 5);
-        g.setStroke(new BasicStroke(2.5f));
-        g.drawLine(x, y, x, y - 28);
-        g.setColor(BANDERAS[azar.nextInt(BANDERAS.length)]);
-        g.fillPolygon(new Polygon(new int[] {x + 1, x + 19, x + 1}, new int[] {y - 28, y - 22, y - 15}, 3));
-    }
-
-    private void arbol(Graphics2D g, int x, int y) {
-        g.setColor(new Color(0x7A, 0x55, 0x33));
-        g.fillRect(x - 2, y - 4, 4, 10);
-        g.setColor(tono(0x3F, 0x8A, 0x4A, 25));
-        int tam = 14 + azar.nextInt(8);
-        g.fillOval(x - tam / 2, y - 6 - tam, tam, tam);
-    }
-
-    private void piedra(Graphics2D g, int x, int y) {
-        g.setColor(tono(0x9A, 0x96, 0x8C, 20));
-        g.fillOval(x - 8, y - 5, 16 + azar.nextInt(6), 10 + azar.nextInt(4));
-    }
-
     private Color tono(int r, int g, int b, int variacion) {
         return new Color(ajustar(r, variacion), ajustar(g, variacion), ajustar(b, variacion));
     }
 
     private int ajustar(int canal, int variacion) {
         return Math.clamp(canal + azar.nextInt(-variacion, variacion + 1), 0, 255);
-    }
-
-    private double desvio(double grados) {
-        return (azar.nextDouble() * 2 - 1) * grados;
-    }
-
-    /** Grados en el sentido del reloj, con 0 arriba. */
-    private static double angulo(int posicion) {
-        return (double) posicion * ReglasCaptcha.GRADOS_POR_PASO;
-    }
-
-    private static int x(double grados, double radio) {
-        return (int) Math.round(CENTRO + radio * Math.sin(Math.toRadians(grados)));
-    }
-
-    private static int y(double grados, double radio) {
-        return (int) Math.round(CENTRO - radio * Math.cos(Math.toRadians(grados)));
     }
 }

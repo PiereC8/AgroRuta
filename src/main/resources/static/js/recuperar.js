@@ -37,7 +37,7 @@
         }
     }
 
-    /** Captcha «Gira el camión»: solo en el pedido del enlace (con el enlace ya en la mano no hace falta). */
+    /** Captcha «Desliza la pieza»: solo en el pedido del enlace (con el enlace ya en la mano no hace falta). */
     let captcha = null;
 
     async function pedirEnlace(evento) {
@@ -52,7 +52,7 @@
         const reto = captcha.respuesta();
         if (!reto) {
             await captcha.cargar();
-            captcha.error('Gira el camión hasta que apunte a la bandera y vuelve a pulsar «Enviar enlace».');
+            captcha.error('Desliza la pieza hasta que encaje en el hueco y vuelve a pulsar «Enviar enlace».');
             return;
         }
         const boton = $('enviar-pedido');
@@ -66,7 +66,7 @@
         } catch (error) {
             // El reto ya se usó: se pide otro para el siguiente intento.
             await captcha.cargar();
-            if (error.estado === 400 && error.message.startsWith('El camión no apunta')) {
+            if (window.Captcha.esError(error)) {
                 captcha.error(error.message);
             } else {
                 mostrarAviso(error.message, true);

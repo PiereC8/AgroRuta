@@ -3,14 +3,13 @@ package pe.agroruta.domain.model;
 import java.time.Instant;
 
 /**
- * Un reto del captcha. La posición de la bandera nunca sale del servidor como número: solo va dibujada en la imagen.
+ * Un reto del captcha. La posición del hueco nunca sale del servidor como número: solo va dibujada en la imagen.
  *
- * @param posicionBandera de 0 a 11, en el sentido del reloj desde arriba
+ * @param posicionHueco píxeles desde el borde izquierdo de la imagen hasta el hueco
  */
-public record RetoCaptcha(String idReto, int posicionBandera, Instant vence) {
+public record RetoCaptcha(String idReto, int posicionHueco, Instant vence) {
 
-    public boolean resueltoCon(Integer posicionCamion, Instant ahora) {
-        return posicionCamion != null && ahora.isBefore(vence)
-                && ReglasCaptcha.apunta(posicionCamion, posicionBandera);
+    public boolean resueltoCon(Integer posicionPieza, Instant ahora) {
+        return posicionPieza != null && ahora.isBefore(vence) && ReglasCaptcha.encaja(posicionPieza, posicionHueco);
     }
 }

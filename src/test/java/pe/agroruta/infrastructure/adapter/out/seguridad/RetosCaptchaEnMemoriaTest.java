@@ -15,9 +15,9 @@ class RetosCaptchaEnMemoriaTest {
     @Test
     void cada_reto_se_entrega_una_sola_vez() {
         RetosCaptchaEnMemoria retos = new RetosCaptchaEnMemoria();
-        retos.guardar(new RetoCaptcha("a", 4, T0.plusSeconds(180)), T0);
+        retos.guardar(new RetoCaptcha("a", 140, T0.plusSeconds(180)), T0);
 
-        assertThat(retos.tomar("a")).map(RetoCaptcha::posicionBandera).contains(4);
+        assertThat(retos.tomar("a")).map(RetoCaptcha::posicionHueco).contains(140);
         assertThat(retos.tomar("a")).isEmpty();
         assertThat(retos.tomar(null)).isEmpty();
     }
