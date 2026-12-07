@@ -48,7 +48,7 @@ public class InterpretarLoteService implements InterpretarLoteUseCase {
     private static final BigDecimal KG_POR_QUINTAL = new BigDecimal("46");
 
     private static final Pattern KILOS = Pattern.compile(
-            "(\\d++(?:[.,]\\d++)?+)\\s*+(toneladas?|tn|t|kilogramos?|kilos?|kgs?|quintales?|qq)\\b");
+            "(?<![\\d.,])(\\d++(?:[.,]\\d++)?+)\\s*+(toneladas?|tn|t|kilogramos?|kilos?|kgs?|quintales?|qq)\\b");
     private static final Pattern HACE = Pattern.compile("hace\\s+(\\d+|un|una|dos|tres|cuatro|cinco)\\s+(dias?|semanas?)");
     private static final Pattern FECHA_NUMEROS = Pattern.compile("\\b(\\d{1,2})[/-](\\d{1,2})(?:[/-](\\d{2,4}))?\\b");
     private static final Pattern FECHA_PALABRAS = Pattern.compile("\\b(\\d{1,2})\\s+de\\s+(enero|febrero|marzo|abril|mayo"
@@ -59,11 +59,11 @@ public class InterpretarLoteService implements InterpretarLoteUseCase {
             "cinco", 5);
     /** Palabras que cortan un nombre: «papa amarilla | de la chacra», «Los Andes | cosechada ayer». */
     private static final String CORTE = "(?=\\s+(?:de|del|en|desde|cosech\\w*|que|ayer|hoy|anteayer|hace|el|la|para|con"
-            + "|y|chacra|fundo|parcela|finca)\\b|\\s*[,.;:]|\\s*\\z)";
+            + "|y|chacra|fundo|parcela|finca)\\b|\\s*[,.;:]|\\s*(?!.))";
     private static final Pattern PRODUCTO_TRAS_KILOS = Pattern.compile("^\\s*(?:de\\s+)?([a-zñ][a-zñ ]{1,40}?)" + CORTE);
     private static final Pattern CHACRA = Pattern.compile(
             "\\b(chacra|fundo|parcela|finca)\\s+(?:de\\s+|del\\s+)?([a-z0-9ñ][a-z0-9ñ ]{0,60}?)"
-                    + "(?=\\s+(?:cosech\\w*|ayer|hoy|anteayer|hace|el\\s+\\d|con|y|que|son|de\\s+\\d)\\b|\\s*[,.;:]|\\s*\\z)");
+                    + "(?=\\s+(?:cosech\\w*|ayer|hoy|anteayer|hace|el\\s+\\d|con|y|que|son|de\\s+\\d)\\b|\\s*[,.;:]|\\s*(?!.))");
 
     static final String INSTRUCCIONES = """
             Eres parte de AgroRuta, un sistema para registrar cosechas en Perú. Te llega lo que un agricultor dijo o \
