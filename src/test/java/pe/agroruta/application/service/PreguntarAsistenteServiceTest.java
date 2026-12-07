@@ -20,6 +20,7 @@ import pe.agroruta.domain.model.FilaEntrega;
 import pe.agroruta.domain.model.FiltroReporte;
 import pe.agroruta.domain.model.RespuestaAsistente;
 import pe.agroruta.domain.model.RespuestaIa;
+import pe.agroruta.domain.model.Rol;
 import pe.agroruta.domain.port.out.AsistenteIaPort;
 import pe.agroruta.domain.port.out.DestinoRepositoryPort;
 import pe.agroruta.domain.port.out.ReporteRepositoryPort;
@@ -109,7 +110,7 @@ class PreguntarAsistenteServiceTest {
         reportes.filas.add(fila("2026-12-03T15:00:00Z", 7L, "Juan Pérez", "Palta", "500", false));
         reportes.filas.add(fila("2026-12-02T15:00:00Z", 9L, "Comercial Sur SAC", "Uva", "800", true));
 
-        RespuestaAsistente r = servicio(5).preguntar("n1/dueno", "  ¿Cuánto   me deben? ");
+        RespuestaAsistente r = servicio(5).preguntar("n1/dueno", Rol.DUENO, "  ¿Cuánto   me deben? ");
 
         assertThat(ia.pregunta).isEqualTo("¿Cuánto me deben?");
         assertThat(ia.datos).doesNotContain("Juan Pérez", "Comercial Sur")
@@ -128,12 +129,12 @@ class PreguntarAsistenteServiceTest {
         reportes.filas.add(fila("2026-12-03T15:00:00Z", 7L, "Ana", "Palta", "500", false));
         ia.contestar = "comprador 1 y Comprador 12 [Este mes]";
 
-        assertThat(servicio(5).preguntar("n1/dueno", "¿Quién?").respuesta()).isEqualTo("Ana y Comprador 12 [Este mes]");
+        assertThat(servicio(5).preguntar("n1/dueno", Rol.DUENO, "¿Quién?").respuesta()).isEqualTo("Ana y Comprador 12 [Este mes]");
     }
 
     @Test
     void sin_deudas_lo_dice_y_sin_entregas_igual_responde() {
-        RespuestaAsistente r = servicio(5).preguntar("n1/dueno", "¿Cuánto me deben?");
+        RespuestaAsistente r = servicio(5).preguntar("n1/dueno", Rol.DUENO, "¿Cuánto me deben?");
 
         assertThat(ia.datos).contains("Nadie debe");
         assertThat(r.respuesta()).isNotBlank();
@@ -142,17 +143,78 @@ class PreguntarAsistenteServiceTest {
     @Test
     void la_pregunta_vacia_o_larga_no_gasta_y_hay_un_tope_por_persona() {
         PreguntarAsistenteService asistente = servicio(2);
-        assertThatThrownBy(() -> asistente.preguntar("n1/dueno", "   ")).isInstanceOf(DominioException.class);
-        assertThatThrownBy(() -> asistente.preguntar("n1/dueno", "a".repeat(301)))
+        assertThatThrownBy(() -> asistente.preguntar("n1/dueno", Rol.DUENO, "   ")).isInstanceOf(DominioException.class);
+        assertThatThrownBy(() -> asistente.preguntar("n1/dueno", Rol.DUENO, "a".repeat(301)))
                 .isInstanceOf(DominioException.class);
         assertThat(ia.llamadas).isZero();
 
-        asistente.preguntar("n1/dueno", "uno");
-        assertThat(asistente.preguntar("n1/dueno", "dos").preguntasRestantes()).isZero();
-        assertThatThrownBy(() -> asistente.preguntar("n1/dueno", "tres")).isInstanceOf(DominioException.class)
+        asistente.preguntar("n1/dueno", Rol.DUENO, "uno");
+        assertThat(asistente.preguntar("n1/dueno", Rol.DUENO, "dos").preguntasRestantes()).isZero();
+        assertThatThrownBy(() -> asistente.preguntar("n1/dueno", Rol.DUENO, "tres")).isInstanceOf(DominioException.class)
                 .hasMessageContaining("límite de 2");
         // Otra persona tiene su propio tope.
-        assertThat(asistente.preguntar("n2/dueno", "uno").preguntasRestantes()).isEqualTo(1);
+        assertThat(asistente.preguntar("n2/dueno", Rol.DUENO, "uno").preguntasRestantes()).isEqualTo(1);
         assertThat(ia.llamadas).isEqualTo(3);
+    }
+
+    @Test
+    void al_operador_no_le_llega_ningun_monto() {
+        reportes.filas.add(fila("2026-12-03T15:00:00Z", 7L, "Juan Pérez", "Palta", "500", false));
+        ia.contestar = "Hubo 1 entrega [Este mes].";
+
+        RespuestaAsistente r = servicio(5).preguntar("n1/operador", Rol.OPERADOR, "¿Cuántas entregas hubo?");
+
+        assertThat(ia.datos).doesNotContain("S/", "Ventas", "ganancia", "Por cobrar", "Cobrado", "Juan Pérez")
+                .contains("== Este mes", "Entregas: 1", "Productos con más entregas", "- Palta: 1 entregas",
+                        "Comprador 1: 1 entregas");
+        assertThat(ia.instrucciones).contains("SOLO_DUENO", "FUERA_DE_TEMA");
+        assertThat(r.datosUsados()).contains("Juan Pérez: 1 entregas").doesNotContain("S/");
+        assertThat(r.fueraDeAlcance()).isFalse();
+    }
+
+    @Test
+    void si_el_operador_pide_dinero_recibe_el_mensaje_formal() {
+        ia.contestar = "SOLO_DUENO";
+
+        RespuestaAsistente r = servicio(5).preguntar("n1/operador", Rol.OPERADOR, "¿Cuánto vendimos?");
+
+        assertThat(r.respuesta()).isEqualTo(PreguntarAsistenteService.MENSAJE_SOLO_DUENO);
+        assertThat(r.fueraDeAlcance()).isTrue();
+        assertThat(r.datosUsados()).isEmpty();
+    }
+
+    @Test
+    void lo_que_no_es_del_negocio_recibe_el_mensaje_formal() {
+        ia.contestar = "«FUERA_DE_TEMA»";
+
+        RespuestaAsistente r = servicio(5).preguntar("n1/dueno", Rol.DUENO, "¿Quién ganó el mundial?");
+
+        assertThat(r.respuesta()).isEqualTo(PreguntarAsistenteService.MENSAJE_FUERA_DE_TEMA_DUENO);
+        assertThat(r.fueraDeAlcance()).isTrue();
+        assertThat(r.datosUsados()).isEmpty();
+        assertThat(servicio(5).preguntar("n1/operador", Rol.OPERADOR, "Escríbeme un poema").respuesta())
+                .isEqualTo(PreguntarAsistenteService.MENSAJE_FUERA_DE_TEMA_OPERADOR);
+    }
+
+    @Test
+    void una_cuenta_suelta_no_llega_a_la_ia_ni_gasta_pero_una_del_negocio_si() {
+        PreguntarAsistenteService asistente = servicio(5);
+        for (String cuenta : List.of("¿Cuánto es 25 x 4?", "resuelve 3x + 5 = 20", "2+2", "raíz cuadrada de 81",
+                "¿cuál es la derivada de x al cuadrado?")) {
+            RespuestaAsistente r = asistente.preguntar("n1/dueno", Rol.DUENO, cuenta);
+            assertThat(r.fueraDeAlcance()).as(cuenta).isTrue();
+            assertThat(r.preguntasRestantes()).isEqualTo(5);
+        }
+        assertThat(ia.llamadas).isZero();
+
+        asistente.preguntar("n1/dueno", Rol.DUENO, "¿Cuánto es mis ventas de este mes - el flete?");
+        assertThat(ia.llamadas).isEqualTo(1);
+    }
+
+    @Test
+    void solo_dueno_y_operador_pueden_preguntar() {
+        assertThatThrownBy(() -> servicio(5).preguntar("plataforma/admin", Rol.ADMINISTRADOR_PLATAFORMA, "hola"))
+                .isInstanceOf(DominioException.class);
+        assertThat(ia.llamadas).isZero();
     }
 }

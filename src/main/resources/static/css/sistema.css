@@ -2103,3 +2103,9 @@ body.con-panel {
     white-space: pre-wrap;
     font-size: 13px;
 }
+
+.asistente__respuesta--fuera p:first-child {
+    padding: 8px 12px;
+    border-left: 3px solid var(--borde);
+    background: #F6F8F6;
+}

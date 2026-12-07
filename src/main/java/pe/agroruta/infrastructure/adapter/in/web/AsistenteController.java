@@ -1,8 +1,8 @@
 package pe.agroruta.infrastructure.adapter.in.web;
 
 /*
- * ASISTENTE. ADAPTADOR DE ENTRADA (web): POST /api/reportes/asistente. Solo el Dueño (lo exige la seguridad, igual
- * que los reportes). Va por POST para que la pregunta no quede en la dirección ni en los registros.
+ * ASISTENTE. ADAPTADOR DE ENTRADA (web): POST /api/asistente. Dueño y Operador (lo exige la seguridad); el rol sale
+ * del token, no de lo que mande la página. Va por POST para que la pregunta no quede en la dirección ni en los registros.
  */
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,7 +16,7 @@ import pe.agroruta.domain.port.in.PreguntarAsistenteUseCase;
 import pe.agroruta.infrastructure.adapter.out.seguridad.ServicioJwt.DatosToken;
 
 @RestController
-@RequestMapping("/api/reportes/asistente")
+@RequestMapping("/api/asistente")
 public class AsistenteController {
 
     public record Pregunta(String pregunta) {
@@ -31,6 +31,6 @@ public class AsistenteController {
     @PostMapping
     public RespuestaAsistente preguntar(@AuthenticationPrincipal DatosToken usuario, @RequestBody Pregunta pregunta) {
         return asistente.preguntar(usuario.identificadorNegocio() + "/" + usuario.nombreUsuario(),
-                pregunta.pregunta());
+                usuario.rolUsuario(), pregunta.pregunta());
     }
 }

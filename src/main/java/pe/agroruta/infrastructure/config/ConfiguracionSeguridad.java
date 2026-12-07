@@ -83,6 +83,9 @@ public class ConfiguracionSeguridad {
                         .requestMatchers("/api/webhooks/**").permitAll()
                         .requestMatchers("/api/plataforma/**").hasRole(Rol.ADMINISTRADOR_PLATAFORMA.name())
                         .requestMatchers("/api/lotes/**").hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
+                        // El asistente: el servicio quita los datos de dinero cuando pregunta el Operador.
+                        .requestMatchers(HttpMethod.POST, "/api/asistente")
+                        .hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
                         .requestMatchers(HttpMethod.GET, "/api/destinos/**")
                         .hasAnyRole(Rol.DUENO.name(), Rol.OPERADOR.name())
                         .requestMatchers("/api/destinos/**").hasRole(Rol.DUENO.name())
