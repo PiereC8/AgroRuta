@@ -76,9 +76,10 @@ public class OperacionConfig {
     @Bean
     AvisarDespachoUseCase avisarDespachoUseCase(GenerarEnlacesEnvioUseCase enlaces,
             EnvioRepositoryPort envios, PedidoRepositoryPort pedidos, CompradorRepositoryPort compradores,
-            TransporteRepositoryPort transporte, NotificacionRepositoryPort bandeja, Clock reloj) {
+            TransporteRepositoryPort transporte, NotificacionRepositoryPort bandeja,
+            ConductorTelegramUseCase telegram, Clock reloj) {
         return new AvisarDespachoService(enlaces, envios, pedidos, compradores,
-                transporte, bandeja, reloj);
+                transporte, bandeja, telegram, reloj);
     }
 
     @Bean

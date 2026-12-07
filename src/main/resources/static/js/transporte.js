@@ -13,6 +13,8 @@
     const vistaVehiculos = window.Ui.el('div');
     let transportistas = [];
     let vehiculos = [];
+    // Conductores que ya conectaron su Telegram: a ellos el bot les manda cada viaje.
+    let conTelegram = new Set();
     let pestanaActual = 0;
 
     // Texto y color de cada situación; el texto siempre acompaña al color.
@@ -148,10 +150,16 @@
             {titulo: 'Nombre', clase: 'largo', valor: (t) => t.nombreTransportista},
             {titulo: 'Teléfono', valor: (t) => t.telefonoTransportista},
             {titulo: 'Vehículos', valor: (t) => vehiculosDe(t.idTransportista)},
-            {titulo: 'Licencia', valor: (t) => celdaVigencia(t.licencia, t.dniTransportista ? 'Sin revisar' : 'Falta DNI')}
+            {titulo: 'Licencia', valor: (t) => celdaVigencia(t.licencia, t.dniTransportista ? 'Sin revisar' : 'Falta DNI')},
+            {titulo: 'Telegram', valor: (t) => conTelegram.has(t.idTransportista)
+                ? window.Ui.etiqueta('Conectado', '') : window.Ui.etiqueta('No conectado', 'neutro')}
         ], visibles, {
             acciones: puedeEscribir
                 ? (t) => [window.Ui.boton('Editar', 'boton-secundario', () => registrarTransportista(t)),
+                    conTelegram.has(t.idTransportista)
+                        ? window.Ui.boton('Desconectar Telegram', 'boton-secundario', () => desconectarTelegram(t))
+                        : window.Ui.boton('Conectar Telegram', 'boton-secundario',
+                            (e) => conectarTelegram(t, e.currentTarget)),
                     ...(t.dniTransportista ? [window.Ui.boton('Revisar licencia', 'boton-secundario',
                         (e) => revisar('/api/transportistas/' + t.idTransportista + '/revision', 'la licencia',
                             e.currentTarget))] : [])]
@@ -265,6 +273,69 @@
         }
     }
 
+    // Telegram: el conductor abre el enlace en su celular y pulsa «Iniciar». Desde ahí, cada despacho le llega solo.
+    // El enlace sirve una sola vez y por 24 horas. Se le puede pasar por WhatsApp o que escanee el QR.
+    async function conectarTelegram(t, boton) {
+        boton.disabled = true;
+        let enlace;
+        try {
+            enlace = await window.Api.pedir('/api/transportistas/' + t.idTransportista + '/telegram', {metodo: 'POST'});
+        } catch (error) {
+            window.Ui.aviso(error.message, 'error');
+            return;
+        } finally {
+            boton.disabled = false;
+        }
+        const el = window.Ui.el;
+        const contenido = el('div');
+        contenido.appendChild(el('ol', null));
+        for (const paso of ['Pásale este enlace a ' + t.nombreTransportista + ' (por WhatsApp o que escanee el código).',
+            'Lo abre en su celular y pulsa «Iniciar» en Telegram.',
+            'Listo: desde el próximo despacho, el bot le manda el viaje con el botón «Abrir mi viaje».']) {
+            contenido.firstChild.appendChild(el('li', null, paso));
+        }
+        const numero = numeroWhatsapp(t.telefonoTransportista);
+        if (numero) {
+            const a = el('a', 'boton boton-ancho boton--grande', 'Enviar por WhatsApp a ' + t.nombreTransportista);
+            a.href = 'https://wa.me/' + numero + '?text=' + encodeURIComponent('Hola ' + t.nombreTransportista
+                + ', abre este enlace en tu celular y pulsa «Iniciar» para recibir tus viajes de AgroRuta por '
+                + 'Telegram:\n' + enlace.url);
+            a.target = '_blank';
+            a.rel = 'noopener';
+            contenido.appendChild(a);
+        }
+        contenido.append(window.Ui.codigoQr(enlace.url, 'Código para conectar Telegram'),
+            window.Ui.campoCopiable('Enlace para conectar', enlace.url),
+            el('p', 'suave', 'Sirve una sola vez. Vence el ' + window.Ui.fecha(enlace.fechaExpiracion)));
+        await window.Ui.detalle({titulo: 'Conectar Telegram de ' + t.nombreTransportista, contenido});
+        cargar();
+    }
+
+    async function desconectarTelegram(t) {
+        const acepto = await window.Ui.confirmar({
+            titulo: 'Desconectar Telegram de ' + t.nombreTransportista,
+            texto: 'El bot dejará de mandarle los viajes. Los enlaces seguirán saliendo por WhatsApp.',
+            textoAceptar: 'Desconectar',
+            enviar: async () => {
+                await window.Api.pedir('/api/transportistas/' + t.idTransportista + '/telegram', {metodo: 'DELETE'});
+                return true;
+            }
+        });
+        if (acepto) {
+            window.Ui.aviso('Telegram desconectado');
+            cargar();
+        }
+    }
+
+    // wa.me pide el número con código de país y solo dígitos. Un celular peruano de 9 dígitos se completa con 51.
+    function numeroWhatsapp(telefono) {
+        let digitos = String(telefono || '').replace(/\D/g, '').replace(/^00/, '');
+        if (digitos.length === 9 && digitos.startsWith('9')) {
+            digitos = '51' + digitos;
+        }
+        return digitos.length >= 8 ? digitos : null;
+    }
+
     function actualizarBoton() {
         const boton = $('accion-principal');
         boton.classList.toggle('oculto', !puedeEscribir);
@@ -274,8 +345,11 @@
     async function cargar() {
         window.Ui.errorDePagina('');
         try {
-            [transportistas, vehiculos] = await Promise.all([
-                window.Api.pedir('/api/transportistas'), window.Api.pedir('/api/vehiculos')]);
+            let telegram;
+            [transportistas, vehiculos, telegram] = await Promise.all([
+                window.Api.pedir('/api/transportistas'), window.Api.pedir('/api/vehiculos'),
+                window.Api.pedir('/api/transportistas/telegram').catch(() => ({conectados: []}))]);
+            conTelegram = new Set(telegram.conectados);
             filtrosVehiculos.opciones('transportista', window.Ui.opcionesUnicas(vehiculos, (v) => v.idTransportista,
                 (v) => nombreDe(v.idTransportista)));
             pintarTransportistas();

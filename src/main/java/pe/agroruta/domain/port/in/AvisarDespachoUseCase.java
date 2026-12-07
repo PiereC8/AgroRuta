@@ -13,8 +13,16 @@ public interface AvisarDespachoUseCase {
 
     Resultado avisar(String identificadorNegocio, Long idEnvio, String urlBase);
 
-    /** telefonoTransportista y correoComprador vienen en null si no están registrados. */
+    /**
+     * telefonoTransportista y correoComprador vienen en null si no están registrados. enviadoPorTelegram: el bot ya
+     * le mandó el viaje al conductor (WhatsApp queda de respaldo).
+     */
     record Resultado(String urlConductor, String nombreTransportista, String telefonoTransportista,
-                     String correoComprador, Instant fechaExpiracion) {
+                     String correoComprador, Instant fechaExpiracion, boolean enviadoPorTelegram) {
+
+        public Resultado(String urlConductor, String nombreTransportista, String telefonoTransportista,
+                         String correoComprador, Instant fechaExpiracion) {
+            this(urlConductor, nombreTransportista, telefonoTransportista, correoComprador, fechaExpiracion, false);
+        }
     }
 }

@@ -64,6 +64,13 @@ agroruta:
   asistente:
     # Preguntas al asistente con IA por usuario en 24 horas. Usa el servicio de integraciones de documentos.
     maximo-diario: ${ASISTENTE_MAXIMO_DIARIO:20}
+  telegram:
+    # Bot de Telegram para mandar el viaje al conductor. Sin token queda apagado (sigue WhatsApp).
+    token: ${TELEGRAM_BOT_TOKEN:}
+    # Clave que Telegram manda en cada mensaje al webhook (cabecera X-Telegram-Bot-Api-Secret-Token).
+    secreto-webhook: ${TELEGRAM_SECRETO_WEBHOOK:}
+    # Dirección pública del webhook, p. ej. https://agroruta-api.onrender.com/api/webhooks/telegram
+    url-webhook: ${TELEGRAM_URL_WEBHOOK:}
   clima:
     # Servicio agroruta-integraciones (avisos de SENAMHI). Vacío: el clima queda apagado.
     url-base: ${CLIMA_URL_BASE:}

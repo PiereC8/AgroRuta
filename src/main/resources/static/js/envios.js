@@ -24,6 +24,8 @@
     let destinos = [];
     let vehiculos = [];
     let transportistas = [];
+    // Viajes que el bot de Telegram mandó al conductor, por N.º de envío (con la hora en que pulsó «Recibido»).
+    let avisosTelegram = new Map();
     let filtro = '';
     let climaActivo = false;
 
@@ -56,7 +58,17 @@
             celda.append(el('span', null, salio), window.Ui.etiqueta(e.sinSenal, 'error'));
             return celda;
         }
-        return 'Programado ' + window.Ui.fecha(e.fechaProgramada);
+        const programado = 'Programado ' + window.Ui.fecha(e.fechaProgramada);
+        const aviso = avisosTelegram.get(e.idEnvio);
+        if (!aviso) {
+            return programado;
+        }
+        const celda = el('span', 'novedad');
+        celda.append(el('span', null, programado), aviso.fechaRecibido
+            ? window.Ui.etiqueta('Telegram: recibido ' + window.Ui.fecha(aviso.fechaRecibido), '')
+            : aviso.sinConfirmar ? window.Ui.etiqueta('Telegram: sin confirmar', 'espera')
+                : window.Ui.etiqueta('Telegram: enviado', 'neutro'));
+        return celda;
     }
 
     // Integración (2): qué impide salir con este vehículo según lo último revisado (SOAT y licencia del conductor).
@@ -167,7 +179,16 @@
             const caja = el('section', 'bloque');
             caja.appendChild(el('h3', null, 'Conductor'));
             const whatsapp = botonWhatsapp(r.urlConductor, r.nombreTransportista, r.telefonoTransportista, r.idEnvio);
-            if (whatsapp) {
+            if (r.enviadoPorTelegram) {
+                // Ya le llegó por Telegram; WhatsApp queda solo por si no lo ve.
+                caja.append(el('p', null, 'Le enviamos el viaje por Telegram a ' + (r.nombreTransportista || 'el conductor')
+                    + '. Cuando lo vea pulsará «Recibido» y lo verás en la lista de envíos.'));
+                if (whatsapp) {
+                    whatsapp.className = 'boton boton-secundario boton-ancho';
+                    caja.append(el('p', 'suave', 'Si no lo ve en unos minutos, también puedes mandárselo por WhatsApp:'),
+                        whatsapp);
+                }
+            } else if (whatsapp) {
                 caja.append(el('p', 'suave', 'Se abre WhatsApp con el mensaje y el enlace listos; solo pulsa enviar.'),
                     whatsapp);
             } else {
@@ -656,7 +677,10 @@
 
     const lista = {
         async cargar() {
-            envios = await window.Ui.cargarTodo('/api/envios');
+            const [todos, telegram] = await Promise.all([window.Ui.cargarTodo('/api/envios'),
+                window.Api.pedir('/api/envios/telegram').catch(() => [])]);
+            envios = todos;
+            avisosTelegram = new Map(telegram.map((a) => [a.idEnvio, a]));
             barra.opciones('destino', window.Ui.opcionesUnicas(destinos, (d) => d.idDestinoVenta, (d) => d.nombreDestino));
             barra.opciones('comprador', window.Ui.opcionesUnicas(compradores, (c) => c.idComprador,
                 (c) => c.nombreComprador));

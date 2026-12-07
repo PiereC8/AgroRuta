@@ -101,12 +101,13 @@ public class EnvioController {
     /** Los datos del envío más lo necesario para mandarle su enlace al conductor por WhatsApp. */
     public record DespachoRespuesta(@JsonUnwrapped EnvioRespuesta envio, String urlConductor,
                                     String nombreTransportista, String telefonoTransportista,
-                                    String correoComprador, Instant fechaExpiracion) {
+                                    String correoComprador, Instant fechaExpiracion, boolean enviadoPorTelegram) {
         static DespachoRespuesta de(Envio envio, AvisarDespachoUseCase.Resultado aviso) {
-            return aviso == null ? new DespachoRespuesta(EnvioRespuesta.de(envio), null, null, null, null, null)
+            return aviso == null
+                    ? new DespachoRespuesta(EnvioRespuesta.de(envio), null, null, null, null, null, false)
                     : new DespachoRespuesta(EnvioRespuesta.de(envio), aviso.urlConductor(),
                     aviso.nombreTransportista(), aviso.telefonoTransportista(), aviso.correoComprador(),
-                    aviso.fechaExpiracion());
+                    aviso.fechaExpiracion(), aviso.enviadoPorTelegram());
         }
     }
 

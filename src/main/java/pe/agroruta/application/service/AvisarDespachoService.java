@@ -16,6 +16,7 @@ import pe.agroruta.domain.model.TipoAviso;
 import pe.agroruta.domain.model.TipoEnlace;
 import pe.agroruta.domain.model.Transportista;
 import pe.agroruta.domain.port.in.AvisarDespachoUseCase;
+import pe.agroruta.domain.port.in.ConductorTelegramUseCase;
 import pe.agroruta.domain.port.in.GenerarEnlacesEnvioUseCase;
 import pe.agroruta.domain.port.out.CompradorRepositoryPort;
 import pe.agroruta.domain.port.out.EnvioRepositoryPort;
@@ -39,18 +40,20 @@ public class AvisarDespachoService implements AvisarDespachoUseCase {
     private final CompradorRepositoryPort compradores;
     private final TransporteRepositoryPort transporte;
     private final NotificacionRepositoryPort bandeja;
+    private final ConductorTelegramUseCase telegram;
     private final Clock reloj;
 
     public AvisarDespachoService(GenerarEnlacesEnvioUseCase enlaces, EnvioRepositoryPort envios,
                                  PedidoRepositoryPort pedidos, CompradorRepositoryPort compradores,
                                  TransporteRepositoryPort transporte, NotificacionRepositoryPort bandeja,
-                                 Clock reloj) {
+                                 ConductorTelegramUseCase telegram, Clock reloj) {
         this.enlaces = enlaces;
         this.envios = envios;
         this.pedidos = pedidos;
         this.compradores = compradores;
         this.transporte = transporte;
         this.bandeja = bandeja;
+        this.telegram = telegram;
         this.reloj = reloj;
     }
 
@@ -81,10 +84,19 @@ public class AvisarDespachoService implements AvisarDespachoUseCase {
                     TipoAviso.SEGUIMIENTO_ENVIO, "Tu pedido N.º " + envio.idPedido() + " está en camino", cuerpo),
                     correo, ahora));
         }
-        // 4. RF-21 / RFF-09: devuelve el enlace del conductor y su teléfono; la pantalla lo manda por WhatsApp.
-        return new Resultado(urlBase + "/conductor.html#t=" + generados.tokenConductor(),
+        // 4. RF-21 / RFF-09: si el conductor tiene Telegram, el bot le manda el viaje. Un fallo aquí no detiene nada.
+        String urlConductor = urlBase + "/conductor.html#t=" + generados.tokenConductor();
+        boolean porTelegram;
+        try {
+            porTelegram = telegram.avisarViaje(identificadorNegocio, envio.idTransportista(), idEnvio,
+                    envio.idPedido(), urlConductor, generados.fechaExpiracion());
+        } catch (RuntimeException e) {
+            porTelegram = false;
+        }
+        // 5. Devuelve el enlace del conductor y su teléfono; la pantalla ofrece WhatsApp (o lo deja de respaldo).
+        return new Resultado(urlConductor,
                 transportista == null ? null : transportista.nombreTransportista(),
                 transportista == null ? null : transportista.telefonoTransportista(), correo,
-                generados.fechaExpiracion());
+                generados.fechaExpiracion(), porTelegram);
     }
 }

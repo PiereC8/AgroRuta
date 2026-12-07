@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import pe.agroruta.application.service.AvisosServiceTest.BandejaEnMemoria;
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.ConexionTelegram;
 import pe.agroruta.domain.model.Dinero;
 import pe.agroruta.domain.model.Envio;
 import pe.agroruta.domain.model.EstadoEnvio;
@@ -40,6 +41,8 @@ class AvisarDespachoServiceTest {
     private Falsos.EnviosEnMemoria envios;
     private AvisarDespachoService servicio;
     private final List<TipoEnlace> tiposPedidos = new ArrayList<>();
+    private TelegramConductorServiceTest.TelegramGrabador telegram;
+    private TelegramConductorServiceTest.TelegramEnMemoria telegramDatos;
 
     @BeforeEach
     void preparar() {
@@ -53,8 +56,14 @@ class AvisarDespachoServiceTest {
             return new GenerarEnlacesEnvioUseCase.EnlacesGenerados("tok-conductor",
                     tipo == TipoEnlace.CONDUCTOR ? null : "tok-comprador", Instant.parse("2026-12-14T15:00:00Z"));
         };
-        servicio = new AvisarDespachoService(enlaces, envios, pedidos, compradores, transporte, bandeja,
-                Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+        telegram = new TelegramConductorServiceTest.TelegramGrabador();
+        telegramDatos = new TelegramConductorServiceTest.TelegramEnMemoria();
+        Clock reloj = Clock.fixed(AHORA, ZoneId.of("America/Lima"));
+        Falsos.NegociosEnMemoria negocios = new Falsos.NegociosEnMemoria(new ArrayList<>());
+        TelegramConductorService conTelegram = new TelegramConductorService(telegram, telegramDatos, transporte,
+                negocios, new Falsos.EjecutorDirecto(), new TelegramConductorServiceTest.CodigosLargos(), reloj);
+        servicio = new AvisarDespachoService(enlaces, envios, pedidos, compradores, transporte, bandeja, conTelegram,
+                reloj);
     }
 
     private void despachadoA(String correoComprador, String telefonoTransportista) {
@@ -77,6 +86,7 @@ class AvisarDespachoServiceTest {
         assertThat(r.nombreTransportista()).isEqualTo("Juan Quispe");
         assertThat(r.telefonoTransportista()).isEqualTo("987 654 321");
         assertThat(r.correoComprador()).isEqualTo("compras@mercado.pe");
+        assertThat(r.enviadoPorTelegram()).isFalse();
         assertThat(tiposPedidos).containsExactly((TipoEnlace) null);
         assertThat(bandeja.todas).singleElement().satisfies(n -> {
             assertThat(n.tipo()).isEqualTo(TipoAviso.SEGUIMIENTO_ENVIO);
@@ -97,5 +107,32 @@ class AvisarDespachoServiceTest {
         assertThat(r.urlConductor()).endsWith("#t=tok-conductor");
         assertThat(tiposPedidos).containsExactly(TipoEnlace.CONDUCTOR);
         assertThat(bandeja.todas).isEmpty();
+    }
+
+    @Test
+    void si_el_conductor_tiene_telegram_le_manda_el_viaje_con_su_enlace() {
+        despachadoA(null, "987 654 321");
+        telegramDatos.conectar(new ConexionTelegram("sol_de_tacna", 1L), 5551234L, AHORA);
+
+        var r = servicio.avisar("sol_de_tacna", 1L, "https://x.pe");
+
+        assertThat(r.enviadoPorTelegram()).isTrue();
+        assertThat(telegram.viajes).singleElement().satisfies(v -> {
+            assertThat(v.chatId()).isEqualTo(5551234L);
+            assertThat(v.url()).isEqualTo(r.urlConductor());
+        });
+    }
+
+    @Test
+    void si_telegram_falla_el_despacho_sigue_por_whatsapp() {
+        despachadoA(null, "987 654 321");
+        telegramDatos.conectar(new ConexionTelegram("sol_de_tacna", 1L), 5551234L, AHORA);
+        telegram.resultado = pe.agroruta.domain.model.ResultadoTelegram.NO_DISPONIBLE;
+
+        var r = servicio.avisar("sol_de_tacna", 1L, "https://x.pe");
+
+        assertThat(r.enviadoPorTelegram()).isFalse();
+        assertThat(r.urlConductor()).endsWith("#t=tok-conductor");
+        assertThat(r.telefonoTransportista()).isEqualTo("987 654 321");
     }
 }

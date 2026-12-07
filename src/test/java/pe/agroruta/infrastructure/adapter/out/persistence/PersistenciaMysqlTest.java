@@ -51,6 +51,8 @@ import pe.agroruta.domain.model.TipoAviso;
 import pe.agroruta.domain.model.TipoComprador;
 import pe.agroruta.domain.model.TipoEventoLote;
 import pe.agroruta.domain.model.Transportista;
+import pe.agroruta.domain.model.AvisoTelegram;
+import pe.agroruta.domain.model.ConexionTelegram;
 import pe.agroruta.domain.model.Usuario;
 import pe.agroruta.domain.model.Vehiculo;
 import pe.agroruta.infrastructure.config.NombresBd;
@@ -389,5 +391,35 @@ class PersistenciaMysqlTest {
         assertThat(boletas.existeNumero("EB01", numero)).isTrue();
         assertThat(boletas.pdfDePago(pago.idPago())).contains(pdf);
         assertThat(boletas.listar()).extracting(BoletaSunat::idPago).contains(pago.idPago());
+    }
+
+    @Test
+    void telegram_codigo_de_un_solo_uso_conexion_y_aviso_recibido() {
+        TelegramJdbcAdapter telegram = new TelegramJdbcAdapter(plataformaJdbc);
+        ConexionTelegram juan = new ConexionTelegram(NEGOCIO, 7L);
+        String hash = "a".repeat(64);
+
+        telegram.guardarCodigo(hash, juan, AHORA.plusSeconds(3600));
+        assertThat(telegram.usarCodigo(hash, AHORA)).contains(juan);
+        assertThat(telegram.usarCodigo(hash, AHORA)).isEmpty();
+        telegram.guardarCodigo("b".repeat(64), juan, AHORA.minusSeconds(1));
+        assertThat(telegram.usarCodigo("b".repeat(64), AHORA)).isEmpty();
+
+        telegram.conectar(juan, 111L, AHORA);
+        telegram.conectar(juan, 222L, AHORA);
+        assertThat(telegram.chatDe(juan)).contains(222L);
+        assertThat(telegram.conectados(NEGOCIO)).containsExactly(7L);
+
+        telegram.registrarAviso(NEGOCIO, new AvisoTelegram(40L, 7L, 222L, AHORA, null));
+        telegram.marcarRecibido(NEGOCIO, 40L, AHORA.plusSeconds(60));
+        assertThat(telegram.aviso(NEGOCIO, 40L)).hasValueSatisfying(a ->
+                assertThat(a.fechaRecibido()).isEqualTo(AHORA.plusSeconds(60)));
+        // Volver a mandar el mismo envío lo deja otra vez sin «Recibido».
+        telegram.registrarAviso(NEGOCIO, new AvisoTelegram(40L, 7L, 222L, AHORA.plusSeconds(120), null));
+        assertThat(telegram.aviso(NEGOCIO, 40L)).hasValueSatisfying(a -> assertThat(a.fechaRecibido()).isNull());
+        assertThat(telegram.avisosDesde(NEGOCIO, AHORA)).extracting(AvisoTelegram::idEnvio).containsExactly(40L);
+
+        assertThat(telegram.desconectarChat(222L)).isEqualTo(1);
+        assertThat(telegram.chatDe(juan)).isEmpty();
     }
 }
