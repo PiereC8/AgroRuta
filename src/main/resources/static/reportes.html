@@ -50,6 +50,30 @@
             <p class="suave" id="periodo-texto"></p>
         </section>
 
+        <section class="tarjeta bloque asistente" aria-labelledby="asistente-titulo">
+            <h2 id="asistente-titulo">Pregúntale al asistente</h2>
+            <p class="suave">Responde con los números de tus reportes (este mes, el mes pasado, este año y lo que te deben) y dice de dónde sale cada cifra.</p>
+            <form id="asistente-form" class="asistente__form" novalidate>
+                <label class="solo-lectores" for="asistente-pregunta">Tu pregunta</label>
+                <input class="campo__entrada" id="asistente-pregunta" type="text" maxlength="300" autocomplete="off"
+                       placeholder="Por ejemplo: ¿cuánto me deben y quién?">
+                <button class="boton" id="asistente-enviar" type="submit">Preguntar</button>
+            </form>
+            <div class="asistente__ejemplos" id="asistente-ejemplos" role="group" aria-label="Preguntas de ejemplo">
+                <button class="boton boton-secundario" type="button">¿Cuánto me deben y quién?</button>
+                <button class="boton boton-secundario" type="button">¿Cómo me fue este mes frente al mes pasado?</button>
+                <button class="boton boton-secundario" type="button">¿Qué producto me deja más ganancia este año?</button>
+            </div>
+            <div id="asistente-respuesta" class="asistente__respuesta oculto" aria-live="polite">
+                <p id="asistente-texto"></p>
+                <p class="suave" id="asistente-nota"></p>
+                <details>
+                    <summary>Ver los datos que usó</summary>
+                    <pre id="asistente-datos" class="asistente__datos"></pre>
+                </details>
+            </div>
+        </section>
+
         <section id="veredicto" class="veredicto bloque" aria-live="polite">
             <p class="suave">Calculando el reporte…</p>
         </section>
@@ -70,5 +94,6 @@
 <script src="/js/estructura.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/reportes.js"></script>
+<script src="/js/asistente.js"></script>
 </body>
 </html>

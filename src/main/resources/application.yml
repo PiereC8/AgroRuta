@@ -61,6 +61,9 @@ agroruta:
     # SOAT y licencia: negocios (identificadores separados por coma) cuya revisión automática mensual sí corre.
     # Vacío: ninguno; los negocios de simulación no gastan créditos y en todos queda el botón «Revisar».
     revision-automatica: ${TRANSPORTE_REVISION_AUTOMATICA:}
+  asistente:
+    # Preguntas al asistente con IA por usuario en 24 horas. Usa el servicio de integraciones de documentos.
+    maximo-diario: ${ASISTENTE_MAXIMO_DIARIO:20}
   clima:
     # Servicio agroruta-integraciones (avisos de SENAMHI). Vacío: el clima queda apagado.
     url-base: ${CLIMA_URL_BASE:}

@@ -2068,3 +2068,38 @@ body.con-panel {
         transform: none;
     }
 }
+
+/* Asistente de Reportes */
+.asistente__form {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.asistente__form .campo__entrada {
+    flex: 1 1 280px;
+}
+
+.asistente__ejemplos {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.asistente__respuesta {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--borde, #d9e2dc);
+}
+
+.asistente__respuesta p {
+    white-space: pre-line;
+}
+
+.asistente__datos {
+    max-height: 320px;
+    overflow: auto;
+    white-space: pre-wrap;
+    font-size: 13px;
+}
