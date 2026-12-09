@@ -69,7 +69,7 @@
                 return false;
             }
             await alResultado(cuerpo);
-            return true;
+            return cuerpo.estadoPago !== 'RECHAZADO';
         } catch (e) {
             mostrarResultado('No pudimos conectar. Revisa tu señal e intenta de nuevo: no se cobrará dos veces.', true);
             return false;
@@ -349,7 +349,7 @@
                     }).then((respuestaDeNegocio) => respuestaDeNegocio ? resolver() : rechazar());
                 }),
                 onError: () => {
-                    mostrarResultado('No pudimos validar la tarjeta. Revisa los datos e inténtalo de nuevo.', false);
+                    mostrarResultado('No pudimos validar la tarjeta. Revisa los datos e inténtalo de nuevo.', true);
                 }
             }
         });

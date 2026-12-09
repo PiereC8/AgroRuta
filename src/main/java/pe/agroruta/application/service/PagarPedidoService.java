@@ -123,6 +123,9 @@ public class PagarPedidoService implements PagarPedidoUseCase {
             return resultado(pago);
         }
 
+        if (resultadoCobro.estado() == ResultadoCobro.Estado.RECHAZADO) {
+            REGISTRO.warn("Pago {} rechazado por la pasarela: {}", pago.idPago(), resultadoCobro.codigoRespuesta());
+        }
         Pago actualizado = pago.aplicar(resultadoCobro, reloj.instant());
         if (actualizado != pago) {
             pagos.actualizar(actualizado);
