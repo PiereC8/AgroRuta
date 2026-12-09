@@ -11,7 +11,7 @@ import pe.agroruta.domain.port.in.AdministrarTransporteUseCase;
 import pe.agroruta.domain.port.out.TransporteRepositoryPort;
 
 // RFF-04: registrar y listar transportistas y vehículos.
-// Cómo: el vehículo debe ser de un transportista activo y su placa no se puede repetir.
+// Cómo: el vehículo debe ser de un transportista activo; ni la placa ni el DNI del conductor se pueden repetir.
 public class AdministrarTransporteService implements AdministrarTransporteUseCase {
 
     private final TransporteRepositoryPort transporte;
@@ -23,8 +23,9 @@ public class AdministrarTransporteService implements AdministrarTransporteUseCas
     @Override
     public Transportista registrarTransportista(String nombreTransportista, String telefonoTransportista,
                                                 String dniTransportista) {
-        return transporte.guardarTransportista(Transportista.nuevo(nombreTransportista, telefonoTransportista,
-                dniTransportista));
+        Transportista nuevo = Transportista.nuevo(nombreTransportista, telefonoTransportista, dniTransportista);
+        exigirDniLibre(nuevo.dniTransportista(), null);
+        return transporte.guardarTransportista(nuevo);
     }
 
     // Corrige el nombre, el teléfono (al que se le manda el enlace por WhatsApp) o el DNI. Sus vehículos no cambian.
@@ -36,8 +37,16 @@ public class AdministrarTransporteService implements AdministrarTransporteUseCas
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el transportista " + idTransportista));
         Transportista editado = new Transportista(actual.idTransportista(), nombreTransportista,
                 telefonoTransportista, actual.transportistaActivo(), dniTransportista);
+        exigirDniLibre(editado.dniTransportista(), editado.idTransportista());
         transporte.actualizarTransportista(editado);
         return editado;
+    }
+
+    // Dos conductores con el mismo DNI confundirían la revisión de la licencia.
+    private void exigirDniLibre(String dni, Long idPropio) {
+        if (dni != null && transporte.existeTransportistaPorDni(dni, idPropio)) {
+            throw new ConflictoDominioException("Ya existe un conductor con el DNI " + dni);
+        }
     }
 
     @Override

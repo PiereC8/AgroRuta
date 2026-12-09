@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 
 import pe.agroruta.application.service.Falsos.TransporteEnMemoria;
+import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
 import pe.agroruta.domain.model.Transportista;
@@ -43,6 +44,34 @@ class AdministrarTransporteServiceTest {
                 .isInstanceOf(DominioException.class);
         assertThat(transporte.buscarTransportista(registrado.idTransportista()).orElseThrow().telefonoTransportista())
                 .isEqualTo("974 225 618");
+    }
+
+    @Test
+    void noRegistraDosConductoresConElMismoDni() {
+        servicio.registrarTransportista("Juan Condori", null, "12345678");
+
+        assertThatThrownBy(() -> servicio.registrarTransportista("Pedro Mamani", null, " 12345678 "))
+                .isInstanceOf(ConflictoDominioException.class);
+        assertThat(transporte.listarTransportistas()).hasSize(1);
+    }
+
+    @Test
+    void noEditaUnConductorConElDniDeOtro() {
+        servicio.registrarTransportista("Juan Condori", null, "12345678");
+        Transportista otro = servicio.registrarTransportista("Pedro Mamani", null, "87654321");
+
+        assertThatThrownBy(() -> servicio.editarTransportista(otro.idTransportista(), "Pedro Mamani", null,
+                "12345678")).isInstanceOf(ConflictoDominioException.class);
+        assertThat(transporte.buscarTransportista(otro.idTransportista()).orElseThrow().dniTransportista())
+                .isEqualTo("87654321");
+    }
+
+    @Test
+    void permiteGuardarElConductorConSuPropioDni() {
+        Transportista registrado = servicio.registrarTransportista("Juan Condori", null, "12345678");
+
+        assertThat(servicio.editarTransportista(registrado.idTransportista(), "Juan Condori Ticona", null,
+                "12345678").dniTransportista()).isEqualTo("12345678");
     }
 
     @Test

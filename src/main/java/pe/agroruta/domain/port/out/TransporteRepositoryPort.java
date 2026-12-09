@@ -16,6 +16,9 @@ public interface TransporteRepositoryPort {
 
     List<Transportista> listarTransportistas();
 
+    /** Si otro transportista activo (distinto de idExcluido, que puede ser null) ya tiene ese DNI. */
+    boolean existeTransportistaPorDni(String dniTransportista, Long idExcluido);
+
     boolean existeVehiculoPorPlaca(String placaVehiculo);
 
     Vehiculo guardarVehiculo(Vehiculo vehiculo);

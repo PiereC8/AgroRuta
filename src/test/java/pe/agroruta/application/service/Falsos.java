@@ -271,6 +271,12 @@ final class Falsos {
         }
 
         @Override
+        public boolean existeTransportistaPorDni(String dniTransportista, Long idExcluido) {
+            return transportistas.stream().anyMatch(t -> t.transportistaActivo()
+                    && dniTransportista.equals(t.dniTransportista()) && !t.idTransportista().equals(idExcluido));
+        }
+
+        @Override
         public boolean existeVehiculoPorPlaca(String placaVehiculo) {
             return vehiculos.stream().anyMatch(v -> v.placaVehiculo().equals(placaVehiculo));
         }

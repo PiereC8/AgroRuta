@@ -70,6 +70,14 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
     }
 
     @Override
+    public boolean existeTransportistaPorDni(String dniTransportista, Long idExcluido) {
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM transportista WHERE dni_transportista = ? "
+                        + "AND transportista_activo = TRUE AND id_transportista <> ?", Integer.class,
+                dniTransportista, idExcluido == null ? 0L : idExcluido);
+        return total != null && total > 0;
+    }
+
+    @Override
     public boolean existeVehiculoPorPlaca(String placaVehiculo) {
         Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM vehiculo WHERE placa_vehiculo = ?", Integer.class,
                 placaVehiculo);
