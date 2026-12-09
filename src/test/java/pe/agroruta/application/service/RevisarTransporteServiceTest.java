@@ -42,7 +42,7 @@ class RevisarTransporteServiceTest {
 
     @BeforeEach
     void preparar() {
-        var admin = new AdministrarTransporteService(transporte);
+        var admin = Falsos.transporte(transporte);
         admin.registrarTransportista("Juan Quispe", "987654321", "12345678");
         admin.registrarTransportista("Sin DNI", null);
         admin.registrarVehiculo(1L, "ABC-123", new BigDecimal("8000"));

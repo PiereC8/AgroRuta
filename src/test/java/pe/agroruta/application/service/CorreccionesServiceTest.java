@@ -69,7 +69,7 @@ class CorreccionesServiceTest {
         admin.registrarDestino("Mercado Lima", "Lima", false);
         Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
-        var transportes = new AdministrarTransporteService(transporte);
+        var transportes = Falsos.transporte(transporte);
         transportes.registrarTransportista("Transportes Andinos", null);
         transportes.registrarVehiculo(1L, "ABC-123", new BigDecimal("2000"));
         transportes.registrarVehiculo(1L, "XYZ-789", new BigDecimal("2000"));

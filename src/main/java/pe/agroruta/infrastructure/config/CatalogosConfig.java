@@ -83,6 +83,7 @@ public class CatalogosConfig {
         if (urlBase.isBlank()) {
             return new DocumentoApagado();
         }
+        // DNI/RUC: el decorador envuelve al adaptador real.
         return new DocumentoPortConMemoria(
                 new DocumentoIntegracionesAdapter(new ClienteHttp(Duration.ofSeconds(2), Duration.ofSeconds(10)),
                         urlBase.strip(), clave.strip()),
@@ -90,8 +91,9 @@ public class CatalogosConfig {
     }
 
     @Bean
-    AdministrarTransporteUseCase administrarTransporteUseCase(TransporteRepositoryPort transporte) {
-        return new AdministrarTransporteService(transporte);
+    AdministrarTransporteUseCase administrarTransporteUseCase(TransporteRepositoryPort transporte,
+                                                              DocumentoPort documentos, Clock reloj) {
+        return new AdministrarTransporteService(transporte, documentos, reloj);
     }
 
     /** SOAT y licencia: mismo servicio agroruta-integraciones que DNI y RUC. Sin dirección queda apagado. */

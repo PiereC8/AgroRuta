@@ -3,18 +3,22 @@ package pe.agroruta.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
+
 import org.junit.jupiter.api.Test;
 
 import pe.agroruta.application.service.Falsos.TransporteEnMemoria;
 import pe.agroruta.domain.model.ConflictoDominioException;
 import pe.agroruta.domain.model.DominioException;
 import pe.agroruta.domain.model.RecursoNoEncontradoException;
+import pe.agroruta.domain.model.ResultadoDocumento;
 import pe.agroruta.domain.model.Transportista;
 
 class AdministrarTransporteServiceTest {
 
     private final TransporteEnMemoria transporte = new TransporteEnMemoria();
-    private final AdministrarTransporteService servicio = new AdministrarTransporteService(transporte);
+    private final AdministrarTransporteService servicio = new AdministrarTransporteService(transporte,
+            d -> ResultadoDocumento.de(ResultadoDocumento.Estado.DESACTIVADO), Clock.systemUTC());
 
     @Test
     void editaElNombreYElTelefonoDelTransportista() {

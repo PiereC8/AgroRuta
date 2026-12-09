@@ -32,6 +32,8 @@ import pe.agroruta.domain.model.Liquidacion;
 import pe.agroruta.domain.model.BoletaSunat;
 import pe.agroruta.domain.model.CredencialHuella;
 import pe.agroruta.domain.model.Comprador;
+import pe.agroruta.domain.model.ConstanciaConductor;
+import pe.agroruta.domain.model.MedioConsentimiento;
 import pe.agroruta.domain.model.Coordenada;
 import pe.agroruta.domain.model.DestinoVenta;
 import pe.agroruta.domain.model.Dinero;
@@ -270,6 +272,30 @@ class PersistenciaMysqlTest {
         envios.actualizar(envios.buscarPorId(envio.idEnvio()).orElseThrow().cancelar("Prueba"));
         envios.guardarMotivoCancelacion(envio.idEnvio(), "Prueba");
         assertThat(envios.existeActivoDeVehiculo(vehiculo.idVehiculo())).isFalse();
+    }
+
+    @Test
+    void guarda_el_dni_verificado_del_conductor_y_su_constancia() {
+        TransporteJdbcAdapter transporte = new TransporteJdbcAdapter(bd());
+        String dni = cifras(8);
+
+        Transportista conductor = transporte.guardarTransportista(Transportista.nuevo("Juan", null, dni)
+                .conAutorizacion(AHORA).verificado("JUAN CONDORI TICONA", AHORA));
+        transporte.guardarConstancia(ConstanciaConductor.otorga(conductor.idTransportista(), dni,
+                MedioConsentimiento.PRESENCIAL, "ana", AHORA));
+
+        Transportista leido = transporte.buscarTransportista(conductor.idTransportista()).orElseThrow();
+        assertThat(leido.nombreTransportista()).isEqualTo("JUAN CONDORI TICONA");
+        assertThat(leido.dniVerificadoEn()).isEqualTo(AHORA);
+        assertThat(leido.autorizacionDatosEn()).isEqualTo(AHORA);
+        assertThat(transporte.existeTransportistaPorDni(dni, null)).isTrue();
+        assertThat(transporte.existeTransportistaPorDni(dni, conductor.idTransportista())).isFalse();
+        assertThat(transporte.constanciasDe(conductor.idTransportista())).singleElement()
+                .satisfies(c -> assertThat(c.texto()).isEqualTo(ConstanciaConductor.TEXTO_VIGENTE));
+
+        transporte.actualizarTransportista(leido.conAutorizacion(null));
+        assertThat(transporte.buscarTransportista(conductor.idTransportista()).orElseThrow().autorizacionDatosEn())
+                .isNull();
     }
 
     @Test

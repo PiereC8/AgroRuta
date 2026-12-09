@@ -8,6 +8,9 @@ import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
+import pe.agroruta.domain.model.ConstanciaConductor;
+import pe.agroruta.domain.model.ConstanciaConsentimiento;
+import pe.agroruta.domain.model.MedioConsentimiento;
 import pe.agroruta.domain.model.Transportista;
 import pe.agroruta.domain.model.Vehiculo;
 import pe.agroruta.domain.port.out.TransporteRepositoryPort;
@@ -16,7 +19,8 @@ import pe.agroruta.domain.port.out.TransporteRepositoryPort;
 public class TransporteJdbcAdapter implements TransporteRepositoryPort {
 
     private static final String COLUMNAS_TRANSPORTISTA =
-            "id_transportista, nombre_transportista, telefono_transportista, transportista_activo, dni_transportista";
+            "id_transportista, nombre_transportista, telefono_transportista, transportista_activo, dni_transportista, "
+                    + "dni_verificado_en, autorizacion_datos_en";
     private static final String COLUMNAS_VEHICULO =
             "id_vehiculo, id_transportista, placa_vehiculo, capacidad_kg, vehiculo_activo";
 
@@ -25,7 +29,20 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
             rs.getString("nombre_transportista"),
             rs.getString("telefono_transportista"),
             rs.getBoolean("transportista_activo"),
-            rs.getString("dni_transportista"));
+            rs.getString("dni_transportista"),
+            Sql.instante(rs.getTimestamp("dni_verificado_en")),
+            Sql.instante(rs.getTimestamp("autorizacion_datos_en")));
+
+    private static final RowMapper<ConstanciaConductor> FILA_CONSTANCIA = (rs, fila) -> new ConstanciaConductor(
+            rs.getLong("id_constancia"),
+            rs.getLong("id_transportista"),
+            rs.getString("documento"),
+            ConstanciaConsentimiento.Accion.valueOf(rs.getString("accion")),
+            rs.getString("version_texto"),
+            rs.getString("texto"),
+            MedioConsentimiento.valueOf(rs.getString("medio")),
+            rs.getString("registrada_por"),
+            Sql.instante(rs.getTimestamp("registrada_en")));
 
     private static final RowMapper<Vehiculo> FILA_VEHICULO = (rs, fila) -> new Vehiculo(
             rs.getLong("id_vehiculo"),
@@ -43,18 +60,22 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
     @Override
     public Transportista guardarTransportista(Transportista transportista) {
         long id = Sql.insertar(jdbc, "INSERT INTO transportista (nombre_transportista, telefono_transportista, "
-                        + "transportista_activo, dni_transportista) VALUES (?, ?, ?, ?)",
+                        + "transportista_activo, dni_transportista, dni_verificado_en, autorizacion_datos_en) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)",
                 transportista.nombreTransportista(), transportista.telefonoTransportista(),
-                transportista.transportistaActivo(), transportista.dniTransportista());
+                transportista.transportistaActivo(), transportista.dniTransportista(),
+                Sql.marca(transportista.dniVerificadoEn()), Sql.marca(transportista.autorizacionDatosEn()));
         return transportista.conId(id);
     }
 
     @Override
     public void actualizarTransportista(Transportista transportista) {
         jdbc.update("UPDATE transportista SET nombre_transportista = ?, telefono_transportista = ?, "
-                        + "dni_transportista = ? WHERE id_transportista = ?",
+                        + "dni_transportista = ?, dni_verificado_en = ?, autorizacion_datos_en = ? "
+                        + "WHERE id_transportista = ?",
                 transportista.nombreTransportista(), transportista.telefonoTransportista(),
-                transportista.dniTransportista(), transportista.idTransportista());
+                transportista.dniTransportista(), Sql.marca(transportista.dniVerificadoEn()),
+                Sql.marca(transportista.autorizacionDatosEn()), transportista.idTransportista());
     }
 
     @Override
@@ -75,6 +96,21 @@ public class TransporteJdbcAdapter implements TransporteRepositoryPort {
                         + "AND transportista_activo = TRUE AND id_transportista <> ?", Integer.class,
                 dniTransportista, idExcluido == null ? 0L : idExcluido);
         return total != null && total > 0;
+    }
+
+    @Override
+    public void guardarConstancia(ConstanciaConductor c) {
+        jdbc.update("INSERT INTO constancia_conductor (id_transportista, documento, accion, version_texto, texto, "
+                        + "medio, registrada_por, registrada_en) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                c.idTransportista(), c.documento(), c.accion().name(), c.versionTexto(), c.texto(), c.medio().name(),
+                c.registradaPor(), Sql.marca(c.registradaEn()));
+    }
+
+    @Override
+    public List<ConstanciaConductor> constanciasDe(Long idTransportista) {
+        return jdbc.query("SELECT id_constancia, id_transportista, documento, accion, version_texto, texto, medio, "
+                + "registrada_por, registrada_en FROM constancia_conductor WHERE id_transportista = ? "
+                + "ORDER BY registrada_en DESC, id_constancia DESC", FILA_CONSTANCIA, idTransportista);
     }
 
     @Override

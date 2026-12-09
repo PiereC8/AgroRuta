@@ -144,6 +144,12 @@ final class Falsos {
                 java.time.Clock.systemUTC());
     }
 
+    /** Sin consulta a RENIEC, como cuando no está conectada. */
+    static AdministrarTransporteService transporte(TransporteRepositoryPort repositorio) {
+        return new AdministrarTransporteService(repositorio, d -> pe.agroruta.domain.model.ResultadoDocumento
+                .de(pe.agroruta.domain.model.ResultadoDocumento.Estado.DESACTIVADO), java.time.Clock.systemUTC());
+    }
+
     /** Guarda las constancias de autorización en una lista. */
     static class ConstanciasEnMemoria implements pe.agroruta.domain.port.out.ConstanciaConsentimientoPort {
         final List<pe.agroruta.domain.model.ConstanciaConsentimiento> constancias = new ArrayList<>();
@@ -246,6 +252,20 @@ final class Falsos {
     static class TransporteEnMemoria implements TransporteRepositoryPort {
         final List<Transportista> transportistas = new ArrayList<>();
         final List<Vehiculo> vehiculos = new ArrayList<>();
+        final List<pe.agroruta.domain.model.ConstanciaConductor> constancias = new ArrayList<>();
+
+        @Override
+        public void guardarConstancia(pe.agroruta.domain.model.ConstanciaConductor constancia) {
+            constancias.add(constancia);
+        }
+
+        @Override
+        public List<pe.agroruta.domain.model.ConstanciaConductor> constanciasDe(Long idTransportista) {
+            return constancias.stream().filter(c -> c.idTransportista().equals(idTransportista))
+                    .sorted(java.util.Comparator.comparing(
+                            pe.agroruta.domain.model.ConstanciaConductor::registradaEn).reversed())
+                    .toList();
+        }
 
         @Override
         public Transportista guardarTransportista(Transportista transportista) {

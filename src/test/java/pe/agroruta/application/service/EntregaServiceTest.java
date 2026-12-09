@@ -61,8 +61,8 @@ class EntregaServiceTest {
         var compradores = new CompradoresEnMemoria();
         Falsos.compradores(compradores).registrar("Mercado Central", TipoComprador.MERCADO, null, null,
                 "Lima");
-        new AdministrarTransporteService(transporte).registrarTransportista("Transportes Andinos", null);
-        new AdministrarTransporteService(transporte).registrarVehiculo(1L, "ABC-123", new BigDecimal("2000"));
+        Falsos.transporte(transporte).registrarTransportista("Transportes Andinos", null);
+        Falsos.transporte(transporte).registrarVehiculo(1L, "ABC-123", new BigDecimal("2000"));
         lotes.guardarNuevo(Lote.nuevo("Palta Hass", new BigDecimal("1250.5"), LocalDate.of(2026, 11, 5), "Sur",
                         "dueno.demo", Instant.parse("2026-11-05T15:00:00Z"), LocalDate.of(2026, 11, 6)),
                 new EventoLote(TipoEventoLote.REGISTRO, "registro", "dueno.demo", Instant.now()));
@@ -194,7 +194,7 @@ class EntregaServiceTest {
         var gestion = new GestionarPedidosService(pedidos, compradores, lotes, destinos, envios, transaccion, RELOJ);
         gestion.registrar(new Comando(1L, 2L, 1L, new BigDecimal("600"), new BigDecimal("5.00"), "operador.demo"));
         gestion.registrar(new Comando(1L, 2L, 1L, new BigDecimal("400"), new BigDecimal("6.00"), "operador.demo"));
-        new AdministrarTransporteService(transporte).registrarVehiculo(1L, "XYZ-987", new BigDecimal("2000"));
+        Falsos.transporte(transporte).registrarVehiculo(1L, "XYZ-987", new BigDecimal("2000"));
         despacho.despachar(1L, 1L, "operador.demo");
         despacho.despachar(2L, 2L, "operador.demo");
         despacho.iniciarRuta(1L, "operador.demo");

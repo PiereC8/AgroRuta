@@ -58,7 +58,7 @@ class DespachoServiceTest {
         new AdministrarDestinosService(destinos, destinos, destinos, c -> List.of()).registrarDestino("Mercado Lima", "Lima", false);
         Falsos.compradores(compradores).registrar("Mercado Central SAC", TipoComprador.MERCADO,
                 "20123456789", "987654321", "Lima");
-        var admin = new AdministrarTransporteService(transporte);
+        var admin = Falsos.transporte(transporte);
         admin.registrarTransportista("Transportes Andinos", "054-123456");
         admin.registrarVehiculo(1L, "abc-123", new BigDecimal("2000"));
         admin.registrarVehiculo(1L, "XYZ-987", new BigDecimal("500"));
@@ -293,7 +293,7 @@ class DespachoServiceTest {
                 .hasMessageContaining("El SOAT venció el 01/11/2026 (revisado el 02/11/2026).");
         assertThat(pedidos.buscarPorId(1L).orElseThrow().estadoPedido()).isEqualTo(EstadoPedido.PENDIENTE);
         // Con otro vehículo (sin revisión vencida) sí sale.
-        var otro = new AdministrarTransporteService(transporte).registrarVehiculo(1L, "DEF-456", new BigDecimal("2000"));
+        var otro = Falsos.transporte(transporte).registrarVehiculo(1L, "DEF-456", new BigDecimal("2000"));
         assertThat(conRevision.despachar(1L, otro.idVehiculo(), "operador.demo").estadoEnvio())
                 .isEqualTo(EstadoEnvio.PROGRAMADO);
     }

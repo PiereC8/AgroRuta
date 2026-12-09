@@ -149,6 +149,8 @@
         window.Ui.tabla(listaTransportistas, [
             {titulo: 'Nombre', clase: 'largo', valor: (t) => t.nombreTransportista},
             {titulo: 'Teléfono', valor: (t) => t.telefonoTransportista},
+            {titulo: 'DNI', valor: (t) => t.dniTransportista
+                ? t.dniTransportista + (t.verificado ? ' ✓ verificado' : '') : '—'},
             {titulo: 'Vehículos', valor: (t) => vehiculosDe(t.idTransportista)},
             {titulo: 'Licencia', valor: (t) => celdaVigencia(t.licencia, t.dniTransportista ? 'Sin revisar' : 'Falta DNI')},
             {titulo: 'Telegram', valor: (t) => conTelegram.has(t.idTransportista)
@@ -156,6 +158,7 @@
         ], visibles, {
             acciones: puedeEscribir
                 ? (t) => [window.Ui.boton('Editar', 'boton-secundario', () => registrarTransportista(t)),
+                    window.Ui.boton('Constancias', 'boton-secundario', () => verConstancias(t)),
                     conTelegram.has(t.idTransportista)
                         ? window.Ui.boton('Desconectar Telegram', 'boton-secundario', () => desconectarTelegram(t))
                         : window.Ui.boton('Conectar Telegram', 'boton-secundario',
@@ -211,6 +214,72 @@
         return !valor || /^\d{8}$/.test(valor) ? null : 'El DNI tiene 8 dígitos.';
     }
 
+    const MEDIOS = {PRESENCIAL: 'En persona', MENSAJE: 'Por mensaje (WhatsApp, correo…)'};
+    // Ley 29733: el mismo texto que ConstanciaConductor.TEXTO_VIGENTE (versión 1). Se le lee al conductor.
+    const TEXTO_AUTORIZACION = 'Autorizo a este negocio a consultar mi DNI en RENIEC, a través del servicio de '
+        + 'consulta que usa AgroRuta, solo para comprobar mi identidad como conductor de sus envíos. No se usará para '
+        + 'otra cosa. Puedo retirar esta autorización cuando quiera (Ley 29733, de protección de datos personales).';
+
+    // Pregunta a RENIEC y llena el nombre. Nada se guarda todavía; al guardar, el servidor vuelve a comprobar.
+    async function buscarDni(dni, entradas) {
+        const mal = dni ? dniValido(dni) : 'Escribe primero el DNI.';
+        if (mal) {
+            return mal;
+        }
+        if (!entradas.get('autorizado').entrada.checked) {
+            return 'Marca primero que el conductor autorizó consultar su DNI.';
+        }
+        const nombreEscrito = entradas.get('nombreTransportista').entrada.value.trim();
+        const r = await window.Api.pedir('/api/transportistas/consultar-dni', {metodo: 'POST',
+            cuerpo: {dni, autorizado: true, nombreEscrito}});
+        if (r.estado === 'DESACTIVADO') {
+            return 'La consulta a RENIEC no está conectada: se guardará sin verificar.';
+        }
+        if (r.estado === 'NO_DISPONIBLE') {
+            return 'Ahora no se puede consultar a RENIEC. Se guardará sin verificar.';
+        }
+        if (r.estado === 'NO_ENCONTRADO') {
+            return 'RENIEC no tiene registrado ese DNI. Revisa que esté bien escrito.';
+        }
+        const nombre = entradas.get('nombreTransportista').entrada;
+        nombre.value = r.nombre;
+        nombre.dispatchEvent(new Event('input'));
+        const lineas = [(r.simulado ? 'Dato SIMULADO, no es de RENIEC: ' : 'Datos de RENIEC: ') + r.nombre + '.'];
+        if (r.nombreCoincide === true) {
+            lineas.push('✓ Coincide con el nombre que escribiste.');
+        } else if (r.nombreCoincide === false) {
+            lineas.push('⚠ No coincide con «' + nombreEscrito + '». Revisa que sea la misma persona: se guardará '
+                + 'el nombre oficial.');
+        }
+        return lineas.join('\n');
+    }
+
+    // Ley 29733: cuándo autorizó o retiró el permiso, quién lo registró, por qué medio y el texto exacto.
+    async function verConstancias(t) {
+        let constancias;
+        try {
+            constancias = await window.Api.pedir('/api/transportistas/' + t.idTransportista + '/constancias');
+        } catch (error) {
+            window.Ui.aviso(error.message, 'error');
+            return;
+        }
+        const el = window.Ui.el;
+        const caja = el('div');
+        if (constancias.length === 0) {
+            caja.append(el('p', null, 'No hay constancias: este conductor no ha autorizado que se consulte su DNI.'));
+        }
+        for (const k of constancias) {
+            const bloque = el('section', 'constancia');
+            bloque.append(el('h3', null, (k.accion === 'OTORGA' ? 'Autorizó' : 'Retiró la autorización') + ' — '
+                    + window.Ui.fecha(k.registradaEn)),
+                el('p', 'suave', 'Medio: ' + (MEDIOS[k.medio] || k.medio) + '. Registró: ' + k.registradaPor + '. '
+                    + (k.documento ? 'DNI: ' + k.documento + '. ' : '') + 'Texto versión ' + k.versionTexto + '.'),
+                el('blockquote', null, k.texto));
+            caja.append(bloque);
+        }
+        await window.Ui.detalle({titulo: 'Constancias de ' + t.nombreTransportista, contenido: caja});
+    }
+
     // Sin transportista: registrar uno nuevo. Con transportista: corregir su nombre, teléfono o DNI.
     async function registrarTransportista(actual) {
         const editar = Boolean(actual && actual.idTransportista);
@@ -226,14 +295,37 @@
                     ayuda: 'A este número se le manda por WhatsApp el enlace para compartir su ubicación.'},
                 {id: 'dniTransportista', etiqueta: 'DNI del conductor', tipo: 'texto', validar: dniValido,
                     valor: t.dniTransportista, marcador: '12345678',
-                    ayuda: 'Sirve para revisar su licencia de conducir (consulta en json.pe, no es la página del MTC). '
-                        + 'Si la licencia figura vencida, no se podrá despachar con sus vehículos.'}
+                    accion: {texto: 'Buscar en RENIEC', alPulsar: buscarDni},
+                    ayuda: 'Sirve para comprobarlo en RENIEC y para revisar su licencia de conducir (consulta en '
+                        + 'json.pe, no es la página del MTC). Si la licencia figura vencida, no se podrá despachar con '
+                        + 'sus vehículos.'},
+                {id: 'autorizado', etiqueta: 'El conductor autorizó consultar su DNI', tipo: 'casilla',
+                    valor: t.autorizado,
+                    ayuda: 'Léele este texto y marca solo si acepta: «' + TEXTO_AUTORIZACION + '» Sin marcarla, se '
+                        + 'guarda sin verificar. Queda una constancia con la fecha, tu usuario y el medio.'},
+                {id: 'medio', etiqueta: 'Cómo autorizó (o retiró) el permiso', tipo: 'select',
+                    opciones: Object.entries(MEDIOS).map(([valor, texto]) => ({valor, texto})),
+                    ayuda: 'Hace falta si marcas o desmarcas la casilla de arriba.'}
             ],
-            enviar: (v) => window.Api.pedir('/api/transportistas' + (editar ? '/' + t.idTransportista : ''), {
-                metodo: editar ? 'PUT' : 'POST',
-                cuerpo: {nombreTransportista: v.nombreTransportista, telefonoTransportista: v.telefonoTransportista || null,
-                    dniTransportista: v.dniTransportista || null}
-            })
+            enviar: async (v) => {
+                const guardar = (sinVerificar) => window.Api.pedir('/api/transportistas'
+                    + (editar ? '/' + t.idTransportista : ''), {
+                    metodo: editar ? 'PUT' : 'POST',
+                    cuerpo: {nombreTransportista: v.nombreTransportista,
+                        telefonoTransportista: v.telefonoTransportista || null,
+                        dniTransportista: v.dniTransportista || null,
+                        autorizado: v.autorizado, medio: v.medio || null, sinVerificar}
+                });
+                try {
+                    return await guardar(false);
+                } catch (error) {
+                    // 422: RENIEC no tiene ese DNI (puede estar mal escrito).
+                    if (error.estado === 422 && window.confirm(error.message + '. ¿Guardarlo de todos modos?')) {
+                        return guardar(true);
+                    }
+                    throw error;
+                }
+            }
         });
         if (creado) {
             window.Ui.aviso(editar ? 'Datos del transportista guardados' : 'Transportista registrado');
